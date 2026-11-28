@@ -32,8 +32,8 @@ export PATH=$PATH:/usr/local/go/bin
 
 echo -e "\n${YELLOW}[1/4] Pulling latest updates from Git repository...${NC}"
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "main")
-git fetch origin
-git pull origin "${BRANCH}"
+git fetch origin "${BRANCH}"
+git reset --hard "origin/${BRANCH}"
 
 echo -e "\n${YELLOW}[2/4] Downloading Go module dependencies...${NC}"
 go mod tidy
