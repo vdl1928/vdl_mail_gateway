@@ -69,7 +69,7 @@ func (s *Session) Auth(mech string) (sasl.Server, error) {
 			return s.authenticate(username, password)
 		}), nil
 	default:
-		return nil, smtp.ErrAuthUnsupportedSecMech
+		return nil, smtp.ErrAuthUnsupported
 	}
 }
 
