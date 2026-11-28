@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/vdl/vdl_mail_gateway/internal/crypto"
 	"github.com/vdl/vdl_mail_gateway/internal/model"
 	_ "modernc.org/sqlite"
 )
@@ -99,6 +100,8 @@ func InitDB(dbPath string) (*DB, error) {
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN api_key_hash TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN encrypted_smtp_password_app TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN encrypted_smtp_password_api TEXT NOT NULL DEFAULT ''")
+	// Cleanse any existing plain passwords from database in Zero-Knowledge mode
+	safeAlter(db, "UPDATE app_credentials SET app_password = '', api_key = '' WHERE encrypted_smtp_password_app != ''")
 
 	return &DB{db: db}, nil
 }
@@ -268,6 +271,7 @@ func (s *DB) GetAppCredentialByUsername(username string) (*model.AppCredential, 
 }
 
 func (s *DB) GetAppCredentialByAPIKey(apiKey string) (*model.AppCredential, error) {
+	keyHash := crypto.HashPassword(apiKey)
 	var c model.AppCredential
 	var isActiveInt int
 	var lastUsed sql.NullTime
@@ -275,7 +279,7 @@ func (s *DB) GetAppCredentialByAPIKey(apiKey string) (*model.AppCredential, erro
 		SELECT c.id, c.upstream_account_id, COALESCE(u.name, '') as upstream_name, c.name, c.app_username, c.app_password, c.app_password_hash, c.api_key, c.api_key_hash, c.encrypted_smtp_password_app, c.encrypted_smtp_password_api, c.allowed_from, c.is_active, c.created_at, c.last_used_at
 		FROM app_credentials c
 		LEFT JOIN upstream_accounts u ON c.upstream_account_id = u.id
-		WHERE c.api_key = ?`, apiKey).
+		WHERE c.api_key_hash = ? OR c.api_key = ?`, keyHash, apiKey).
 		Scan(&c.ID, &c.UpstreamAccountID, &c.UpstreamAccountName, &c.Name, &c.AppUsername, &c.AppPassword, &c.AppPasswordHash, &c.APIKey, &c.APIKeyHash, &c.EncryptedSMTPPasswordApp, &c.EncryptedSMTPPasswordAPI, &c.AllowedFrom, &isActiveInt, &c.CreatedAt, &lastUsed)
 	if err != nil {
 		return nil, err
@@ -293,10 +297,19 @@ func (s *DB) CreateAppCredential(c *model.AppCredential) error {
 	if c.IsActive {
 		isActiveInt = 1
 	}
+
+	// In Zero-Knowledge architecture, never save plaintext passwords or keys to database
+	storedPassword := ""
+	storedAPIKey := ""
+	if c.EncryptedSMTPPasswordApp == "" {
+		storedPassword = c.AppPassword
+		storedAPIKey = c.APIKey
+	}
+
 	res, err := s.db.Exec(`
 		INSERT INTO app_credentials (upstream_account_id, name, app_username, app_password, app_password_hash, api_key, api_key_hash, encrypted_smtp_password_app, encrypted_smtp_password_api, allowed_from, is_active, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.UpstreamAccountID, c.Name, c.AppUsername, c.AppPassword, c.AppPasswordHash, c.APIKey, c.APIKeyHash, c.EncryptedSMTPPasswordApp, c.EncryptedSMTPPasswordAPI, c.AllowedFrom, isActiveInt, now)
+		c.UpstreamAccountID, c.Name, c.AppUsername, storedPassword, c.AppPasswordHash, storedAPIKey, c.APIKeyHash, c.EncryptedSMTPPasswordApp, c.EncryptedSMTPPasswordAPI, c.AllowedFrom, isActiveInt, now)
 	if err != nil {
 		return err
 	}

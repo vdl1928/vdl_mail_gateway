@@ -254,14 +254,10 @@ func (h *AdminHandler) HandleApps(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		// Mask sensitive tokens when listing
+		// In Zero-Knowledge architecture, never return passwords or API keys in list view
 		for _, item := range list {
-			if item.AppPassword == "" {
-				item.AppPassword = "•••••••• (Zero-Knowledge Protected)"
-			}
-			if len(item.APIKey) > 12 {
-				item.APIKey = item.APIKey[:8] + "••••••••"
-			}
+			item.AppPassword = "•••••••• (Zero-Knowledge Protected)"
+			item.APIKey = "•••••••• (Zero-Knowledge Protected)"
 		}
 		_ = json.NewEncoder(w).Encode(list)
 
