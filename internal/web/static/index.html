@@ -215,7 +215,7 @@
 
   <!-- MODAL: Log Detail -->
   <div id="logDetailModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
+    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-3">
         <h3 class="text-lg font-bold text-slate-900 dark:text-white flex items-center space-x-2">
           <i class="fa-solid fa-circle-info text-indigo-500"></i>
@@ -457,6 +457,8 @@
         colSubject: "Subject",
         colDetails: "Details",
         logDetailTitle: "Email Audit Detail",
+        emailBodyTitle: "Email Content (Body)",
+        noBodyCaptured: "No email body was captured for this record (sent before body recording was enabled).",
         addUpstreamTitle: "Add Upstream Account",
         editUpstreamTitle: "Edit Upstream Account",
         labelFriendlyName: "Friendly Name",
@@ -543,6 +545,8 @@
         colSubject: "Tiêu đề",
         colDetails: "Chi tiết",
         logDetailTitle: "Chi tiết kiểm toán email",
+        emailBodyTitle: "Nội dung thư (Email Body)",
+        noBodyCaptured: "Chưa có nội dung thư cho bản ghi này (được gửi trước khi bật tính năng lưu nội dung).",
         addUpstreamTitle: "Thêm tài khoản SMTP",
         editUpstreamTitle: "Chỉnh sửa tài khoản SMTP",
         labelFriendlyName: "Tên gợi nhớ",
@@ -629,6 +633,8 @@
         colSubject: "件名",
         colDetails: "詳細",
         logDetailTitle: "メールログ詳細",
+        emailBodyTitle: "メール本文 (Body)",
+        noBodyCaptured: "このレコードのメール本文は保存されていません（本文記録機能が有効になる前の送信）。",
         addUpstreamTitle: "SMTPアカウントを追加",
         editUpstreamTitle: "SMTPアカウントを編集",
         labelFriendlyName: "アカウント表示名",
@@ -715,6 +721,8 @@
         colSubject: "主题",
         colDetails: "详情",
         logDetailTitle: "邮件审计详情",
+        emailBodyTitle: "邮件正文 (Body)",
+        noBodyCaptured: "此记录未捕获邮件正文（在正文记录功能启用前发送）。",
         addUpstreamTitle: "添加SMTP账户",
         editUpstreamTitle: "编辑SMTP账户",
         labelFriendlyName: "名称备注",
@@ -801,6 +809,8 @@
         colSubject: "제목",
         colDetails: "상세",
         logDetailTitle: "이메일 감사 상세 정보",
+        emailBodyTitle: "이메일 본문 (Body)",
+        noBodyCaptured: "이 기록에 대한 이메일 본문이 캡처되지 않았습니다(본문 기록 기능 활성화 전 발송됨).",
         addUpstreamTitle: "SMTP 계정 추가",
         editUpstreamTitle: "SMTP 계정 수정",
         labelFriendlyName: "표시 이름",
@@ -887,6 +897,8 @@
         colSubject: "Objet",
         colDetails: "Détails",
         logDetailTitle: "Détail de l'audit d'e-mail",
+        emailBodyTitle: "Contenu de l'e-mail (Corps)",
+        noBodyCaptured: "Aucun corps d'e-mail capturé pour cet enregistrement (envoyé avant l'activation).",
         addUpstreamTitle: "Ajouter un compte SMTP",
         editUpstreamTitle: "Modifier le compte SMTP",
         labelFriendlyName: "Nom convivial",
@@ -973,6 +985,8 @@
         colSubject: "Тема",
         colDetails: "Детали",
         logDetailTitle: "Детали аудита письма",
+        emailBodyTitle: "Содержимое письма (Тело)",
+        noBodyCaptured: "Тело письма для этой записи не сохранено (отправлено до включения записи).",
         addUpstreamTitle: "Добавить SMTP-аккаунт",
         editUpstreamTitle: "Редактировать SMTP-аккаунт",
         labelFriendlyName: "Название",
@@ -1059,6 +1073,8 @@
         colSubject: "विषय",
         colDetails: "विवरण",
         logDetailTitle: "ईमेल ऑडिट विवरण",
+        emailBodyTitle: "ईमेल सामग्री (बॉडी)",
+        noBodyCaptured: "इस रिकॉर्ड के लिए कोई ईमेल बॉडी कैप्चर नहीं की गई (सुविधा सक्षम होने से पहले भेजी गई)।",
         addUpstreamTitle: "एसएमटीपी खाता जोड़ें",
         editUpstreamTitle: "एसएमटीपी खाता संपादित करें",
         labelFriendlyName: "पहचान नाम",
@@ -1145,6 +1161,8 @@
         colSubject: "หัวข้อ",
         colDetails: "รายละเอียด",
         logDetailTitle: "รายละเอียดการตรวจสอบอีเมล",
+        emailBodyTitle: "เนื้อหาอีเมล (Body)",
+        noBodyCaptured: "ไม่มีเนื้อหาอีเมลที่บันทึกไว้สำหรับรายการนี้ (ส่งก่อนเปิดใช้งานการบันทึกเนื้อหา)",
         addUpstreamTitle: "เพิ่มบัญชี SMTP",
         editUpstreamTitle: "แก้ไขบัญชี SMTP",
         labelFriendlyName: "ชื่อที่แสดง",
@@ -2016,6 +2034,7 @@ curl -X POST ${origin}/api/v1/send \\
             const badgeClass = isSuccess ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800' : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400 border border-rose-300 dark:border-rose-800';
             const protoBadge = l.protocol === 'SMTP' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400 border border-blue-300 dark:border-blue-800' : 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-400 border border-purple-300 dark:border-purple-800';
             const dt = new Date(l.created_at).toLocaleString();
+            const cleanSubject = decodeMimeWords(l.subject);
 
             tr.innerHTML = `
               <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">${dt}</td>
@@ -2024,7 +2043,7 @@ curl -X POST ${origin}/api/v1/send \\
               <td class="px-4 py-3 font-medium text-slate-800 dark:text-slate-200">${escapeHtml(l.app_credential_name || '-')}</td>
               <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">${escapeHtml(l.from_address)}</td>
               <td class="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 truncate max-w-[150px]">${escapeHtml(l.to_addresses)}</td>
-              <td class="px-4 py-3 text-xs text-slate-800 dark:text-slate-200 truncate max-w-[180px] font-medium">${escapeHtml(l.subject)}</td>
+              <td class="px-4 py-3 text-xs text-slate-800 dark:text-slate-200 truncate max-w-[180px] font-medium" title="${escapeHtml(cleanSubject)}">${escapeHtml(cleanSubject)}</td>
               <td class="px-4 py-3 text-right"><i class="fa-solid fa-chevron-right text-xs text-slate-400"></i></td>
             `;
             tbody.appendChild(tr);
@@ -2034,6 +2053,7 @@ curl -X POST ${origin}/api/v1/send \\
     }
 
     function openLogDetail(l) {
+      const cleanSubject = decodeMimeWords(l.subject);
       const content = document.getElementById('logDetailContent');
       content.innerHTML = `
         <div class="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-700">
@@ -2043,11 +2063,48 @@ curl -X POST ${origin}/api/v1/send \\
           <div><span class="text-slate-400">Upstream Account:</span> ${escapeHtml(l.upstream_account_name)} (ID: ${l.upstream_account_id})</div>
           <div class="col-span-2"><span class="text-slate-400">From:</span> ${escapeHtml(l.from_address)}</div>
           <div class="col-span-2"><span class="text-slate-400">To:</span> ${escapeHtml(l.to_addresses)}</div>
-          <div class="col-span-2"><span class="text-slate-400">Subject:</span> <strong class="text-slate-900 dark:text-white">${escapeHtml(l.subject)}</strong></div>
+          <div class="col-span-2">
+            <span class="text-slate-400">Subject:</span> <strong class="text-slate-900 dark:text-white text-base">${escapeHtml(cleanSubject)}</strong>
+            ${(l.subject && cleanSubject !== l.subject) ? `<div class="text-[11px] text-slate-400 font-mono mt-0.5 truncate" title="${escapeHtml(l.subject)}">MIME Raw: ${escapeHtml(l.subject)}</div>` : ''}
+          </div>
           <div class="col-span-2"><span class="text-slate-400">Message-ID:</span> <code class="text-xs bg-slate-200 dark:bg-slate-800 px-1 py-0.5 rounded text-indigo-600 dark:text-indigo-300">${escapeHtml(l.message_id || 'N/A')}</code></div>
           <div><span class="text-slate-400">Size:</span> ${(l.size_bytes / 1024).toFixed(1)} KB</div>
           <div><span class="text-slate-400">Delivery Status:</span> <strong class="${l.status === 'SUCCESS' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${l.status}</strong></div>
         </div>
+
+        <!-- Email Content / Body Section -->
+        <div class="space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1.5">
+              <i class="fa-solid fa-envelope-open-text text-indigo-500"></i>
+              <span>${t('emailBodyTitle')}</span>
+            </span>
+            ${(l.body_html && l.body_text) ? `
+            <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden text-xs">
+              <button type="button" onclick="switchBodyTab('html')" id="tabBtnHtml" class="px-3 py-1 bg-indigo-600 text-white font-semibold">HTML</button>
+              <button type="button" onclick="switchBodyTab('text')" id="tabBtnText" class="px-3 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-200 dark:hover:bg-slate-700">Text</button>
+            </div>
+            ` : ''}
+          </div>
+
+          ${l.body_html ? `
+          <div id="bodyViewHtml" class="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-white shadow-inner">
+            <iframe id="emailPreviewFrame" class="w-full h-72 border-0 bg-white" sandbox="allow-same-origin"></iframe>
+          </div>
+          ` : ''}
+
+          ${l.body_text ? `
+          <pre id="bodyViewText" class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3.5 rounded-lg text-xs text-slate-800 dark:text-slate-200 overflow-x-auto max-h-72 whitespace-pre-wrap font-mono ${l.body_html ? 'hidden' : ''}">${escapeHtml(l.body_text)}</pre>
+          ` : ''}
+
+          ${(!l.body_html && !l.body_text) ? `
+          <div class="bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-700/80 rounded-lg p-5 text-center text-xs text-slate-400 italic">
+            <i class="fa-regular fa-folder-open text-slate-300 dark:text-slate-600 text-lg block mb-1"></i>
+            <span>${t('noBodyCaptured')}</span>
+          </div>
+          ` : ''}
+        </div>
+
         ${l.error_message ? `
           <div>
             <span class="text-xs font-semibold text-rose-600 dark:text-rose-400 uppercase tracking-wide">Error Diagnostics:</span>
@@ -2061,7 +2118,35 @@ curl -X POST ${origin}/api/v1/send \\
           </div>
         ` : ''}
       `;
+
+      if (l.body_html) {
+        setTimeout(() => {
+          const frame = document.getElementById('emailPreviewFrame');
+          if (frame) {
+            frame.srcdoc = l.body_html;
+          }
+        }, 50);
+      }
+
       document.getElementById('logDetailModal').classList.remove('hidden');
+    }
+
+    function switchBodyTab(type) {
+      const vHtml = document.getElementById('bodyViewHtml');
+      const vText = document.getElementById('bodyViewText');
+      const btnHtml = document.getElementById('tabBtnHtml');
+      const btnText = document.getElementById('tabBtnText');
+      if (type === 'html') {
+        if (vHtml) vHtml.classList.remove('hidden');
+        if (vText) vText.classList.add('hidden');
+        if (btnHtml) btnHtml.className = 'px-3 py-1 bg-indigo-600 text-white font-semibold';
+        if (btnText) btnText.className = 'px-3 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-200 dark:hover:bg-slate-700';
+      } else {
+        if (vHtml) vHtml.classList.add('hidden');
+        if (vText) vText.classList.remove('hidden');
+        if (btnHtml) btnHtml.className = 'px-3 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium hover:bg-slate-200 dark:hover:bg-slate-700';
+        if (btnText) btnText.className = 'px-3 py-1 bg-indigo-600 text-white font-semibold';
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -2079,6 +2164,28 @@ curl -X POST ${origin}/api/v1/send \\
     function escapeHtml(str) {
       if (!str) return '';
       return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+
+    function decodeMimeWords(str) {
+      if (!str || typeof str !== 'string') return '';
+      const cleaned = str.replace(/(=\?[^?]+\?[BQbq]\?[^?]+\?=)\s+(=\?[^?]+\?[BQbq]\?[^?]+\?=)/g, '$1$2');
+      return cleaned.replace(/=\?([^?]+)\?([BQbq])\?([^?]+)\?=/gi, (match, charset, enc, text) => {
+        try {
+          const encoding = enc.toUpperCase();
+          if (encoding === 'B') {
+            const bin = atob(text.replace(/\s+/g, ''));
+            const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+            return new TextDecoder(charset.toLowerCase()).decode(bytes);
+          } else if (encoding === 'Q') {
+            const decoded = text.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+            const bytes = Uint8Array.from(decoded, c => c.charCodeAt(0));
+            return new TextDecoder(charset.toLowerCase()).decode(bytes);
+          }
+        } catch (_) {
+          return match;
+        }
+        return match;
+      });
     }
 
     window.onload = init;

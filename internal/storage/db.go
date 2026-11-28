@@ -78,6 +78,8 @@ func InitDB(dbPath string) (*DB, error) {
 		from_address TEXT NOT NULL DEFAULT '',
 		to_addresses TEXT NOT NULL DEFAULT '',
 		subject TEXT NOT NULL DEFAULT '',
+		body_text TEXT NOT NULL DEFAULT '',
+		body_html TEXT NOT NULL DEFAULT '',
 		status TEXT NOT NULL,
 		error_message TEXT NOT NULL DEFAULT '',
 		upstream_response TEXT NOT NULL DEFAULT '',
@@ -106,6 +108,8 @@ func InitDB(dbPath string) (*DB, error) {
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN encrypted_smtp_password_api TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN from_name TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN signature TEXT NOT NULL DEFAULT ''")
+	safeAlter(db, "ALTER TABLE email_logs ADD COLUMN body_text TEXT NOT NULL DEFAULT ''")
+	safeAlter(db, "ALTER TABLE email_logs ADD COLUMN body_html TEXT NOT NULL DEFAULT ''")
 	// Cleanse any existing plain passwords from database in Zero-Knowledge mode
 	safeAlter(db, "UPDATE app_credentials SET app_password = '', api_key = 'zk_' || app_username WHERE encrypted_smtp_password_app != '' AND api_key NOT LIKE 'zk_%'")
 
@@ -355,9 +359,9 @@ func (s *DB) UpdateAppLastUsed(id int64) error {
 func (s *DB) CreateEmailLog(l *model.EmailLog) error {
 	now := time.Now()
 	res, err := s.db.Exec(`
-		INSERT INTO email_logs (upstream_account_id, upstream_account_name, app_credential_id, app_credential_name, protocol, client_ip, from_address, to_addresses, subject, status, error_message, upstream_response, message_id, size_bytes, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		l.UpstreamAccountID, l.UpstreamAccountName, l.AppCredentialID, l.AppCredentialName, l.Protocol, l.ClientIP, l.FromAddress, l.ToAddresses, l.Subject, l.Status, l.ErrorMessage, l.UpstreamResponse, l.MessageID, l.SizeBytes, now)
+		INSERT INTO email_logs (upstream_account_id, upstream_account_name, app_credential_id, app_credential_name, protocol, client_ip, from_address, to_addresses, subject, body_text, body_html, status, error_message, upstream_response, message_id, size_bytes, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		l.UpstreamAccountID, l.UpstreamAccountName, l.AppCredentialID, l.AppCredentialName, l.Protocol, l.ClientIP, l.FromAddress, l.ToAddresses, l.Subject, l.BodyText, l.BodyHTML, l.Status, l.ErrorMessage, l.UpstreamResponse, l.MessageID, l.SizeBytes, now)
 	if err != nil {
 		return err
 	}
@@ -387,7 +391,7 @@ func (s *DB) GetEmailLogs(limit, offset int, status, search string) ([]*model.Em
 	}
 
 	query := fmt.Sprintf(`
-		SELECT id, upstream_account_id, upstream_account_name, app_credential_id, app_credential_name, protocol, client_ip, from_address, to_addresses, subject, status, error_message, upstream_response, message_id, size_bytes, created_at
+		SELECT id, upstream_account_id, upstream_account_name, app_credential_id, app_credential_name, protocol, client_ip, from_address, to_addresses, subject, body_text, body_html, status, error_message, upstream_response, message_id, size_bytes, created_at
 		FROM email_logs
 		%s
 		ORDER BY id DESC
@@ -403,7 +407,7 @@ func (s *DB) GetEmailLogs(limit, offset int, status, search string) ([]*model.Em
 	logs := make([]*model.EmailLog, 0)
 	for rows.Next() {
 		var l model.EmailLog
-		if err := rows.Scan(&l.ID, &l.UpstreamAccountID, &l.UpstreamAccountName, &l.AppCredentialID, &l.AppCredentialName, &l.Protocol, &l.ClientIP, &l.FromAddress, &l.ToAddresses, &l.Subject, &l.Status, &l.ErrorMessage, &l.UpstreamResponse, &l.MessageID, &l.SizeBytes, &l.CreatedAt); err != nil {
+		if err := rows.Scan(&l.ID, &l.UpstreamAccountID, &l.UpstreamAccountName, &l.AppCredentialID, &l.AppCredentialName, &l.Protocol, &l.ClientIP, &l.FromAddress, &l.ToAddresses, &l.Subject, &l.BodyText, &l.BodyHTML, &l.Status, &l.ErrorMessage, &l.UpstreamResponse, &l.MessageID, &l.SizeBytes, &l.CreatedAt); err != nil {
 			return make([]*model.EmailLog, 0), 0, err
 		}
 		logs = append(logs, &l)

@@ -275,3 +275,102 @@ func encodeMIMEBody(data []byte, cte string) []byte {
 		return data
 	}
 }
+
+// ExtractBody extracts the plain text and/or HTML body from a raw RFC 822 email message
+func ExtractBody(raw []byte) (bodyText, bodyHTML string) {
+	headerEnd := bytes.Index(raw, []byte("\r\n\r\n"))
+	delimiterLen := 4
+	if headerEnd == -1 {
+		headerEnd = bytes.Index(raw, []byte("\n\n"))
+		delimiterLen = 2
+	}
+	if headerEnd == -1 {
+		return string(raw), ""
+	}
+
+	headerStr := string(raw[:headerEnd])
+	bodyBytes := raw[headerEnd+delimiterLen:]
+
+	boundary := extractBoundary(headerStr)
+	if boundary != "" {
+		return extractMultipartBody(bodyBytes, boundary)
+	}
+
+	ct := getHeaderValue(headerStr, "Content-Type")
+	cte := getHeaderValue(headerStr, "Content-Transfer-Encoding")
+	decoded, err := decodeMIMEBody(bodyBytes, cte)
+	if err != nil {
+		decoded = bodyBytes
+	}
+
+	ctLower := strings.ToLower(ct)
+	if strings.Contains(ctLower, "text/html") {
+		bodyHTML = limitBodyLength(string(decoded))
+	} else {
+		bodyText = limitBodyLength(string(decoded))
+	}
+	return bodyText, bodyHTML
+}
+
+func extractMultipartBody(body []byte, boundary string) (bodyText, bodyHTML string) {
+	delimiter := []byte("--" + boundary)
+	parts := bytes.Split(body, delimiter)
+	if len(parts) < 2 {
+		return limitBodyLength(string(body)), ""
+	}
+
+	for i := 1; i < len(parts)-1; i++ {
+		partData := parts[i]
+		pHeaderEnd := bytes.Index(partData, []byte("\r\n\r\n"))
+		pDelimLen := 4
+		if pHeaderEnd == -1 {
+			pHeaderEnd = bytes.Index(partData, []byte("\n\n"))
+			pDelimLen = 2
+		}
+		if pHeaderEnd == -1 {
+			continue
+		}
+
+		partHeaders := string(partData[:pHeaderEnd])
+		partBody := partData[pHeaderEnd+pDelimLen:]
+
+		innerBoundary := extractBoundary(partHeaders)
+		if innerBoundary != "" {
+			subText, subHTML := extractMultipartBody(partBody, innerBoundary)
+			if bodyText == "" && subText != "" {
+				bodyText = subText
+			}
+			if bodyHTML == "" && subHTML != "" {
+				bodyHTML = subHTML
+			}
+			continue
+		}
+
+		partCT := getHeaderValue(partHeaders, "Content-Type")
+		partCTE := getHeaderValue(partHeaders, "Content-Transfer-Encoding")
+		decoded, err := decodeMIMEBody(partBody, partCTE)
+		if err != nil {
+			decoded = partBody
+		}
+
+		ctLower := strings.ToLower(partCT)
+		if strings.Contains(ctLower, "text/html") {
+			if bodyHTML == "" {
+				bodyHTML = limitBodyLength(string(decoded))
+			}
+		} else if strings.Contains(ctLower, "text/plain") || partCT == "" {
+			if bodyText == "" {
+				bodyText = limitBodyLength(string(decoded))
+			}
+		}
+	}
+	return bodyText, bodyHTML
+}
+
+func limitBodyLength(s string) string {
+	maxLen := 200000 // 200 KB
+	if len(s) > maxLen {
+		return s[:maxLen] + "\n... [truncated]"
+	}
+	return s
+}

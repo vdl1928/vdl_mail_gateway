@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net"
 	"net/http"
 	"strings"
@@ -180,6 +181,13 @@ func (h *SendHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
 	_ = h.db.UpdateAppLastUsed(cred.ID)
 
 	// Save audit log
+	subj := req.Subject
+	if strings.Contains(subj, "=?") {
+		if decoded, err := (&mime.WordDecoder{}).DecodeHeader(subj); err == nil {
+			subj = decoded
+		}
+	}
+
 	emailLog := &model.EmailLog{
 		UpstreamAccountID:   upstream.ID,
 		UpstreamAccountName: upstream.Name,
@@ -189,7 +197,9 @@ func (h *SendHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
 		ClientIP:            clientIP,
 		FromAddress:         sender,
 		ToAddresses:         strings.Join(req.To, ", "),
-		Subject:             req.Subject,
+		Subject:             subj,
+		BodyText:            req.Text,
+		BodyHTML:            req.HTML,
 		Status:              status,
 		ErrorMessage:        errMsg,
 		UpstreamResponse:    upstreamResp,

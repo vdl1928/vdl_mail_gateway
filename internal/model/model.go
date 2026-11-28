@@ -66,6 +66,8 @@ type EmailLog struct {
 	FromAddress         string    `json:"from_address"`
 	ToAddresses         string    `json:"to_addresses"`
 	Subject             string    `json:"subject"`
+	BodyText            string    `json:"body_text,omitempty"`
+	BodyHTML            string    `json:"body_html,omitempty"`
 	Status              string    `json:"status"` // "SUCCESS" or "FAILED"
 	ErrorMessage        string    `json:"error_message,omitempty"`
 	UpstreamResponse    string    `json:"upstream_response,omitempty"`

@@ -12,6 +12,7 @@ import (
 	"io"
 	"log"
 	"math/big"
+	"mime"
 	"net"
 	"net/mail"
 	"strings"
@@ -209,12 +210,18 @@ func (s *Session) Data(r io.Reader) error {
 	messageID := ""
 	if msg, err := mail.ReadMessage(bytes.NewReader(rawBytes)); err == nil {
 		if sub := msg.Header.Get("Subject"); sub != "" {
-			subject = sub
+			if decoded, err := (&mime.WordDecoder{}).DecodeHeader(sub); err == nil {
+				subject = decoded
+			} else {
+				subject = sub
+			}
 		}
 		if mid := msg.Header.Get("Message-ID"); mid != "" {
 			messageID = mid
 		}
 	}
+
+	bodyText, bodyHTML := ExtractBody(rawBytes)
 
 	// Relay to upstream SMTP
 	upstreamResp, relayErr := smtpout.SendRawMail(s.upstream, s.from, s.to, bytes.NewReader(rawBytes))
@@ -237,6 +244,8 @@ func (s *Session) Data(r io.Reader) error {
 		FromAddress:         s.from,
 		ToAddresses:         strings.Join(s.to, ", "),
 		Subject:             subject,
+		BodyText:            bodyText,
+		BodyHTML:            bodyHTML,
 		Status:              status,
 		ErrorMessage:        errMsg,
 		UpstreamResponse:    upstreamResp,
