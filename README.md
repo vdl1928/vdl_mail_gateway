@@ -58,14 +58,18 @@ Unlike traditional email relays and mail servers that store master SMTP credenti
 - **Embedded Database**: Uses pure Go SQLite (WAL mode). No MySQL or PostgreSQL server needed.
 - **Dual Inbound Channels**:
   - **Inbound SMTP Server**:
-    - Port `2525` / `587`: Supports Plain and **STARTTLS**.
-    - Port `465`: Supports **Implicit SSL/TLS**.
-    - Supports `PLAIN` and `LOGIN` authentication mechanisms.
+    - **Port `587`** (Default): **RFC 6409 Standard Submission** (Plain text & **STARTTLS**). Recommended for WordPress, Laravel, Symfony, etc.
+    - **Port `465`**: **RFC 8314 SMTPS** (Direct / Implicit **SSL/TLS**). Automatically initialized with your domain certificate or self-signed fallback.
+    - **Port `2525`**: **Alternative Submission Port** (Plain text & **STARTTLS**). Ideal if your hosting provider or local ISP restricts port 587.
+    - Full support for `PLAIN` and `LOGIN` authentication mechanisms.
   - **REST API**: `POST /api/v1/send` with Bearer API Key authentication.
 - **Multi-Account & Virtual App Credentials**:
   - Manage multiple upstream SMTP accounts simultaneously.
   - Create multiple virtual App Passwords and API Keys under any upstream account.
-  - Optional sender whitelisting per App Credential (e.g. restrict to `billing@yourdomain.com` or `@yourdomain.com`).
+  - **Custom From Name**: Auto-injects or overrides sender display name per App Credential.
+  - **Automatic Email Signature**: Automatically appends custom signatures/disclaimers to outgoing plaintext and HTML emails.
+  - **Allowed Sender Filter**: Restrict credentials to specific emails (e.g. `billing@yourdomain.com`) or domain wildcards (`@yourdomain.com`).
+  - **In-Place Credential Editing**: Update app names, sender display names, signatures, and filters at any time without recreating credentials.
 - **Comprehensive Email Audit Logs**:
   - Records timestamp, protocol (`SMTP` vs `API`), client IP, app name, upstream used, from, to, subject, message ID, and email size.
   - Logs exact upstream response codes or failure error diagnostics.
@@ -140,14 +144,23 @@ Once you have created an **App Credential** in the Web Dashboard, you can send e
 
 Configure your client application with:
 
-| Setting | Value |
-| :--- | :--- |
-| **SMTP Host** | Your Gateway IP or Domain (e.g. `mail.example.com`) |
-| **SMTP Port** | `2525` (Plain or STARTTLS) or `465` (SSL/TLS) |
-| **Authentication** | `PLAIN` or `LOGIN` |
-| **Username** | Your generated `app_username` (e.g. `app_crm_system_a1b2`) |
-| **Password** | Your generated `app_password` |
-| **Sender (`From`)** | Allowed sender address configured for this app |
+| Setting | Value | Notes |
+| :--- | :--- | :--- |
+| **SMTP Host** | Your Gateway Domain or IP (e.g. `smtp.yourdomain.com`) | Must resolve to your server |
+| **SMTP Port** | **`587`** (Recommended) or **`465`** or **`2525`** | See Port Guide below |
+| **Encryption** | **STARTTLS** (for port `587` or `2525`) / **SSL/TLS** (for port `465`) | Self-signed or Let's Encrypt |
+| **Authentication** | `PLAIN` or `LOGIN` | Standard SMTP Auth |
+| **Username** | Your generated `app_username` (e.g. `app_crm_system_a1b2`) | Generated in Dashboard |
+| **Password** | Your generated `app_password` | Generated in Dashboard |
+| **Sender (`From`)** | Allowed sender address configured for this app | Matches Whitelist / Filter |
+
+#### 📡 Port Reference Guide:
+- **Port 587 (Standard RFC 6409)**: The internet standard submission port for client-to-relay email sending. Always select **STARTTLS** in your application (WordPress, Laravel, PHPMailer, etc.).
+- **Port 465 (SMTPS RFC 8314)**: Direct / Implicit SSL/TLS. The connection is encrypted immediately upon socket connect.
+- **Port 2525 (Alternative)**: Alternative plain text / STARTTLS submission port. Useful if standard email ports are restricted on your local network.
+
+> [!NOTE]
+> **Firewall Notice**: Make sure ports `587`, `465`, `2525`, and `8080` are allowed both in your local VPS firewall (`ufw`, handled automatically by `deploy.sh`) **AND** in your Cloud Provider's Web Console / Security Group (e.g. Long Vân, Contabo, AWS, DigitalOcean).
 
 ### Method 2: Using the REST API
 
@@ -213,8 +226,9 @@ HOST=0.0.0.0
 HTTP_PORT=8080
 
 # Inbound SMTP Ports
-SMTP_PORT=2525
-SMTP_TLS_PORT=465
+SMTP_PORT=587            # Standard Submission (STARTTLS)
+SMTP_TLS_PORT=465        # Direct SMTPS (Implicit SSL/TLS)
+SMTP_ALT_PORT=2525       # Alternative Port (Plain / STARTTLS)
 SMTP_DOMAIN=mail.example.com
 
 # TLS Certificates (for STARTTLS and port 465)
