@@ -398,8 +398,12 @@
       <div class="space-y-3 text-xs" id="newCredContent">
         <!-- Rendered via JS -->
       </div>
-      <div class="flex justify-end pt-2">
-        <button onclick="closeModal('newCredModal')" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg" data-i18n="btnSavedAndClose">I have safely saved these credentials</button>
+      <div class="flex flex-col-reverse sm:flex-row justify-between items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-700/80">
+        <button type="button" onclick="copyAllNewCred()" id="btnModalCopyAll" class="w-full sm:w-auto px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition">
+          <i class="fa-solid fa-copy"></i>
+          <span data-i18n="btnCopyAll">Copy All</span>
+        </button>
+        <button onclick="closeModal('newCredModal')" class="w-full sm:w-auto px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow-sm" data-i18n="btnSavedAndClose">I have safely saved these credentials</button>
       </div>
     </div>
   </div>
@@ -484,7 +488,8 @@
         btnGenerateCredentials: "Generate Credentials",
         credCreatedTitle: "App Credential Created Successfully!",
         credWarningCopyNow: "Please copy your App Password and API Key now. Due to Zero-Knowledge encryption, they will NEVER be shown again!",
-        btnSavedAndClose: "I have safely saved these credentials"
+        btnSavedAndClose: "I have safely saved these credentials",
+        btnCopyAll: "Copy All"
       },
       vi: {
         zkBadge: "Bảo mật Không Lưu Mật Khẩu",
@@ -560,7 +565,8 @@
         btnGenerateCredentials: "Tạo thông tin xác thực",
         credCreatedTitle: "Tạo mật khẩu ứng dụng thành công!",
         credWarningCopyNow: "Vui lòng sao chép Mật khẩu ứng dụng và API Key ngay bây giờ. Do cơ chế Zero-Knowledge, chúng sẽ KHÔNG BAO GIỜ hiển thị lại!",
-        btnSavedAndClose: "Tôi đã lưu lại an toàn"
+        btnSavedAndClose: "Tôi đã lưu lại an toàn",
+        btnCopyAll: "Sao chép tất cả"
       },
       ja: {
         zkBadge: "ゼロ知識暗号化",
@@ -636,7 +642,8 @@
         btnGenerateCredentials: "認証情報を生成",
         credCreatedTitle: "アプリ認証情報を作成しました",
         credWarningCopyNow: "アプリパスワードとAPIキーを今すぐコピーしてください。再確認することはできません！",
-        btnSavedAndClose: "安全に保存しました"
+        btnSavedAndClose: "安全に保存しました",
+        btnCopyAll: "すべてコピー"
       },
       zh: {
         zkBadge: "零知识加密",
@@ -712,7 +719,8 @@
         btnGenerateCredentials: "生成凭据",
         credCreatedTitle: "应用凭据创建成功！",
         credWarningCopyNow: "请立即复制您的应用密码和API Key。由于零知识机制，它们将永远无法再次查看！",
-        btnSavedAndClose: "我已妥善保存凭据"
+        btnSavedAndClose: "我已妥善保存凭据",
+        btnCopyAll: "复制全部"
       },
       ko: {
         zkBadge: "영지식 암호화",
@@ -788,7 +796,8 @@
         btnGenerateCredentials: "자격 증명 생성",
         credCreatedTitle: "앱 자격 증명 생성 완료!",
         credWarningCopyNow: "앱 비밀번호와 API 키를 지금 복사하세요. 다시는 표시되지 않습니다!",
-        btnSavedAndClose: "안전하게 저장했습니다"
+        btnSavedAndClose: "안전하게 저장했습니다",
+        btnCopyAll: "모두 복사"
       },
       fr: {
         zkBadge: "Zéro Connaissance",
@@ -864,7 +873,8 @@
         btnGenerateCredentials: "Générer les identifiants",
         credCreatedTitle: "Identifiants d'application créés !",
         credWarningCopyNow: "Veuillez copier vos identifiants maintenant. En raison du chiffrement Zéro Connaissance, ils ne seront plus jamais affichés !",
-        btnSavedAndClose: "J'ai bien sauvegardé ces identifiants"
+        btnSavedAndClose: "J'ai bien sauvegardé ces identifiants",
+        btnCopyAll: "Tout copier"
       },
       ru: {
         zkBadge: "Zero-Knowledge",
@@ -940,7 +950,8 @@
         btnGenerateCredentials: "Сгенерировать",
         credCreatedTitle: "Учетные данные приложения созданы!",
         credWarningCopyNow: "Скопируйте пароль приложения и API-ключ сейчас. Из-за Zero-Knowledge они больше никогда не будут показаны!",
-        btnSavedAndClose: "Я сохранил данные"
+        btnSavedAndClose: "Я сохранил данные",
+        btnCopyAll: "Копировать все"
       },
       hi: {
         zkBadge: "ज़ीरो-नॉलेज सुरक्षा",
@@ -1016,7 +1027,8 @@
         btnGenerateCredentials: "क्रेडेंशियल बनाएं",
         credCreatedTitle: "ऐप क्रेडेंशियल सफलतापूर्वक बनाया गया!",
         credWarningCopyNow: "कृपया अभी अपना ऐप पासवर्ड और एपीआई कुंजी कॉपी करें। ज़ीरो-नॉलेज एन्क्रिप्शन के कारण वे दोबारा नहीं दिखाए जाएंगे!",
-        btnSavedAndClose: "मैंने क्रेडेंशियल सुरक्षित रूप से सहेज लिए हैं"
+        btnSavedAndClose: "मैंने क्रेडेंशियल सुरक्षित रूप से सहेज लिए हैं",
+        btnCopyAll: "सभी विवरण कॉपी करें"
       },
       th: {
         zkBadge: "ความปลอดภัยแบบ Zero-Knowledge",
@@ -1092,7 +1104,8 @@
         btnGenerateCredentials: "สร้างข้อมูลรับรอง",
         credCreatedTitle: "สร้างข้อมูลรับรองสำเร็จแล้ว!",
         credWarningCopyNow: "กรุณาคัดลอกรหัสผ่านแอปและคีย์ API ตอนนี้ เนื่องจากความปลอดภัย Zero-Knowledge ข้อมูลนี้จะไม่แสดงซ้ำอีกเด็ดขาด!",
-        btnSavedAndClose: "ฉันได้บันทึกข้อมูลอย่างปลอดภัยแล้ว"
+        btnSavedAndClose: "ฉันได้บันทึกข้อมูลอย่างปลอดภัยแล้ว",
+        btnCopyAll: "คัดลอกข้อมูลทั้งหมด"
       }
     };
 
@@ -1686,28 +1699,111 @@
       }
     }
 
+    let currentNewCredText = '';
+
+    function copyAllNewCred() {
+      if (!currentNewCredText) return;
+      navigator.clipboard.writeText(currentNewCredText);
+      const btns = [document.getElementById('btnCopyAllCard'), document.getElementById('btnModalCopyAll')];
+      btns.forEach(btn => {
+        if (!btn) return;
+        const oldHtml = btn.innerHTML;
+        btn.innerHTML = `<i class="fa-solid fa-check text-emerald-500"></i> <span>Copied!</span>`;
+        setTimeout(() => { btn.innerHTML = oldHtml; }, 2000);
+      });
+    }
+
     function showNewCredModal(cred) {
+      const host = window.location.hostname;
+      const origin = window.location.origin;
+
+      currentNewCredText = 
+`========================================
+ VDL EMAIL GATEWAY - APP CREDENTIALS
+========================================
+Application Name   : ${cred.name}
+Target Upstream    : ${cred.upstream_account_name || 'Upstream #' + cred.upstream_account_id}
+
+[INBOUND SMTP LOGIN]
+SMTP Server        : ${host}
+SMTP Ports         : 587 (STARTTLS) | 465 (SSL/TLS) | 2525
+Username           : ${cred.app_username}
+Password           : ${cred.app_password}
+Auth Mechanism     : PLAIN / LOGIN
+
+[REST API ACCESS]
+Endpoint URL       : ${origin}/api/v1/send
+API Key            : ${cred.api_key}
+Authorization      : Bearer ${cred.api_key}
+` + (cred.from_name ? `From Name          : ${cred.from_name}\n` : '')
+  + (cred.signature ? `Signature          : ${cred.signature}\n` : '')
+  + (cred.allowed_from ? `Allowed Sender     : ${cred.allowed_from}\n` : '')
+  + `========================================`;
+
       const content = document.getElementById('newCredContent');
       content.innerHTML = `
-        <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 space-y-2">
-          <div><span class="text-slate-400 font-medium">Application Name:</span> <strong class="text-slate-800 dark:text-white">${escapeHtml(cred.name)}</strong></div>
-          <div><span class="text-slate-400 font-medium">Inbound SMTP Username:</span> <code class="text-slate-900 dark:text-white font-bold select-all">${escapeHtml(cred.app_username)}</code></div>
-        </div>
-
-        <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 space-y-1">
-          <div class="flex justify-between items-center">
-            <span class="text-amber-600 dark:text-amber-400 font-bold uppercase text-[11px]">Inbound SMTP App Password:</span>
-            <button onclick="copyToClipboard('${cred.app_password}')" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"><i class="fa-solid fa-copy mr-1"></i>Copy</button>
+        <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-3.5">
+          <!-- Summary Header -->
+          <div class="flex justify-between items-start border-b border-slate-200 dark:border-slate-700/80 pb-3">
+            <div>
+              <div class="text-[11px] text-slate-400 font-semibold uppercase tracking-wider">Application Name</div>
+              <strong class="text-base text-slate-900 dark:text-white font-bold">${escapeHtml(cred.name)}</strong>
+              ${cred.upstream_account_name ? `<p class="text-xs text-indigo-600 dark:text-indigo-400 font-medium mt-0.5"><i class="fa-solid fa-arrow-right-arrow-left text-[10px] mr-1"></i>Routes to: ${escapeHtml(cred.upstream_account_name)}</p>` : ''}
+            </div>
+            <button onclick="copyAllNewCred()" id="btnCopyAllCard" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow-sm flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-copy"></i>
+              <span data-i18n="btnCopyAll">Copy All</span>
+            </button>
           </div>
-          <code class="block font-mono text-sm text-amber-700 dark:text-amber-300 font-bold select-all bg-amber-50 dark:bg-amber-950/40 p-2 rounded border border-amber-200 dark:border-amber-800">${escapeHtml(cred.app_password)}</code>
-        </div>
 
-        <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 space-y-1">
-          <div class="flex justify-between items-center">
-            <span class="text-purple-600 dark:text-purple-400 font-bold uppercase text-[11px]">REST API Key:</span>
-            <button onclick="copyToClipboard('${cred.api_key}')" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"><i class="fa-solid fa-copy mr-1"></i>Copy</button>
+          <!-- Inbound SMTP -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <span><i class="fa-solid fa-envelope mr-1 text-slate-400"></i>Inbound SMTP</span>
+              <span class="text-slate-400 font-normal">Host: <code class="text-slate-700 dark:text-slate-300 font-mono font-semibold">${host}</code> (Port 587 / 465 / 2525)</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 flex items-center justify-between">
+                <div class="overflow-hidden">
+                  <span class="block text-[10px] text-slate-400 uppercase font-semibold">Username</span>
+                  <code class="text-xs text-slate-800 dark:text-slate-100 font-mono font-bold select-all truncate block">${escapeHtml(cred.app_username)}</code>
+                </div>
+                <button onclick="copyToClipboard('${cred.app_username}')" class="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 p-1 ml-1" title="Copy"><i class="fa-regular fa-copy"></i></button>
+              </div>
+
+              <div class="bg-amber-50/70 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 rounded-lg p-2.5 flex items-center justify-between">
+                <div class="overflow-hidden">
+                  <span class="block text-[10px] text-amber-700 dark:text-amber-400 uppercase font-semibold">App Password</span>
+                  <code class="text-xs text-amber-900 dark:text-amber-200 font-mono font-bold select-all truncate block">${escapeHtml(cred.app_password)}</code>
+                </div>
+                <button onclick="copyToClipboard('${cred.app_password}')" class="text-amber-600 hover:text-amber-700 dark:text-amber-400 p-1 ml-1" title="Copy"><i class="fa-regular fa-copy"></i></button>
+              </div>
+            </div>
           </div>
-          <code class="block font-mono text-xs text-purple-700 dark:text-purple-300 font-bold select-all bg-purple-50 dark:bg-purple-950/40 p-2 rounded border border-purple-200 dark:border-purple-800">${escapeHtml(cred.api_key)}</code>
+
+          <!-- REST API -->
+          <div class="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-700/60">
+            <div class="flex justify-between items-center text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              <span><i class="fa-solid fa-code mr-1 text-slate-400"></i>REST API Access</span>
+              <span class="text-slate-400 font-normal">POST <code class="text-slate-700 dark:text-slate-300 font-mono font-semibold">${origin}/api/v1/send</code></span>
+            </div>
+            <div class="bg-purple-50/70 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800/80 rounded-lg p-2.5 flex items-center justify-between">
+              <div class="overflow-hidden">
+                <span class="block text-[10px] text-purple-700 dark:text-purple-400 uppercase font-semibold">API Key (Bearer Token)</span>
+                <code class="text-xs text-purple-900 dark:text-purple-200 font-mono font-bold select-all truncate block">${escapeHtml(cred.api_key)}</code>
+              </div>
+              <button onclick="copyToClipboard('${cred.api_key}')" class="text-purple-600 hover:text-purple-700 dark:text-purple-400 p-1 ml-1" title="Copy"><i class="fa-regular fa-copy"></i></button>
+            </div>
+          </div>
+
+          ${(cred.from_name || cred.signature || cred.allowed_from) ? `
+          <!-- Additional Config Details -->
+          <div class="pt-2 border-t border-slate-200 dark:border-slate-700/60 text-xs text-slate-500 dark:text-slate-400 space-y-1">
+            ${cred.from_name ? `<div><span class="text-slate-400">From Name:</span> <strong class="text-slate-700 dark:text-slate-200">${escapeHtml(cred.from_name)}</strong></div>` : ''}
+            ${cred.signature ? `<div><span class="text-slate-400">Signature:</span> <span class="italic text-slate-600 dark:text-slate-300">${escapeHtml(cred.signature)}</span></div>` : ''}
+            ${cred.allowed_from ? `<div><span class="text-slate-400">Allowed Sender:</span> <code class="text-slate-700 dark:text-slate-300">${escapeHtml(cred.allowed_from)}</code></div>` : ''}
+          </div>
+          ` : ''}
         </div>
       `;
       document.getElementById('newCredModal').classList.remove('hidden');
