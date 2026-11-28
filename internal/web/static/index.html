@@ -1674,8 +1674,14 @@
           loadApps();
           loadStats();
         } else {
-          const err = await res.json();
-          alert(err.error || 'Failed creating app credential');
+          let errMsg = 'Failed creating app credential';
+          try {
+            const err = await res.json();
+            errMsg = err.error || errMsg;
+          } catch (_) {
+            try { errMsg = await res.text(); } catch(__) {}
+          }
+          alert(errMsg);
         }
       }
     }

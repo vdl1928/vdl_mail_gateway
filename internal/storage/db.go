@@ -107,7 +107,7 @@ func InitDB(dbPath string) (*DB, error) {
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN from_name TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN signature TEXT NOT NULL DEFAULT ''")
 	// Cleanse any existing plain passwords from database in Zero-Knowledge mode
-	safeAlter(db, "UPDATE app_credentials SET app_password = '', api_key = '' WHERE encrypted_smtp_password_app != ''")
+	safeAlter(db, "UPDATE app_credentials SET app_password = '', api_key = 'zk_' || app_username WHERE encrypted_smtp_password_app != '' AND api_key NOT LIKE 'zk_%'")
 
 	return &DB{db: db}, nil
 }
@@ -310,6 +310,9 @@ func (s *DB) CreateAppCredential(c *model.AppCredential) error {
 	if c.EncryptedSMTPPasswordApp == "" {
 		storedPassword = c.AppPassword
 		storedAPIKey = c.APIKey
+	} else {
+		// Zero-Knowledge mode: store non-revealing unique token to avoid UNIQUE constraint violation on legacy schemas
+		storedAPIKey = fmt.Sprintf("zk_%s", c.AppUsername)
 	}
 
 	res, err := s.db.Exec(`
