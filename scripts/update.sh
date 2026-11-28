@@ -40,7 +40,7 @@ go mod tidy
 
 echo -e "\n${YELLOW}[3/4] Compiling updated binary...${NC}"
 mkdir -p "${APP_DIR}/bin"
-CGO_ENABLED=0 go build -ldflags="-s -w" -o "${APP_DIR}/bin/vdl_mail_gateway" ./cmd/server
+CGO_ENABLED=0 go build -ldflags "-s -w" -o "${APP_DIR}/bin/vdl_mail_gateway" ./cmd/server
 echo -e "${GREEN}Build complete.${NC}"
 
 echo -e "\n${YELLOW}[4/4] Restarting systemd service (${SERVICE_NAME})...${NC}"

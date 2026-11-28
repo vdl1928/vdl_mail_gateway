@@ -38,7 +38,57 @@ do_install() {
     echo -e "${CYAN}        VDL Email Gateway - Ubuntu Installer         ${NC}"
     echo -e "${CYAN}======================================================${NC}"
 
+    # Parse CLI flags if provided (e.g. ./deploy.sh install --domain xyz.com)
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --domain)
+                DOMAIN_NAME="$2"
+                shift 2
+                ;;
+            --email)
+                LE_EMAIL="$2"
+                shift 2
+                ;;
+            --http-port)
+                HTTP_PORT="$2"
+                shift 2
+                ;;
+            --smtp-port)
+                SMTP_PORT="$2"
+                shift 2
+                ;;
+            --smtp-tls-port)
+                SMTP_TLS_PORT="$2"
+                shift 2
+                ;;
+            --admin-user)
+                ADMIN_USER="$2"
+                shift 2
+                ;;
+            --admin-pass)
+                ADMIN_PASS="$2"
+                shift 2
+                ;;
+            --nginx)
+                ENABLE_NGINX="true"
+                shift
+                ;;
+            --no-nginx)
+                ENABLE_NGINX="false"
+                shift
+                ;;
+            --non-interactive|-y)
+                NON_INTERACTIVE="true"
+                shift
+                ;;
+            *)
+                shift
+                ;;
+        esac
+    done
+
     echo -e "\n${BLUE}[1/7] Updating apt & installing system dependencies...${NC}"
+    export DEBIAN_FRONTEND=noninteractive
     apt-get update -y
     apt-get install -y curl git ufw certbot openssl build-essential
 
@@ -46,42 +96,100 @@ do_install() {
     echo -e "\n${BLUE}[2/7] Checking Go environment...${NC}"
     export PATH=$PATH:/usr/local/go/bin
     if ! command -v go &>/dev/null; then
-        echo -e "${YELLOW}Go is not installed. Installing Go 1.22.8...${NC}"
-        GO_TARBALL="go1.22.8.linux-amd64.tar.gz"
-        curl -sSLO "https://go.dev/dl/${GO_TARBALL}"
-        rm -rf /usr/local/go && tar -C /usr/local -xzf "${GO_TARBALL}"
-        rm -f "${GO_TARBALL}"
-        export PATH=$PATH:/usr/local/go/bin
-        echo "export PATH=\$PATH:/usr/local/go/bin" >> /etc/profile
+        if [[ -x "/usr/local/go/bin/go" ]]; then
+            ln -sf /usr/local/go/bin/go /usr/local/bin/go
+            ln -sf /usr/local/go/bin/gofmt /usr/local/bin/gofmt
+        else
+            echo -e "${YELLOW}Go is not installed. Installing Go 1.22.8...${NC}"
+            GO_TARBALL="go1.22.8.linux-amd64.tar.gz"
+            curl -sSLO "https://go.dev/dl/${GO_TARBALL}"
+            rm -rf /usr/local/go && tar -C /usr/local -xzf "${GO_TARBALL}"
+            rm -f "${GO_TARBALL}"
+            ln -sf /usr/local/go/bin/go /usr/local/bin/go
+            ln -sf /usr/local/go/bin/gofmt /usr/local/bin/gofmt
+            echo "export PATH=\$PATH:/usr/local/go/bin" >> /etc/profile
+        fi
     fi
+    export PATH=$PATH:/usr/local/go/bin
     echo -e "${GREEN}Go version: $(go version)${NC}"
 
-    # Prompt interactive configurations
+    # Determine if running interactively
+    IS_TTY=false
+    if [[ -t 0 ]] && [[ "$NON_INTERACTIVE" != "true" ]]; then
+        IS_TTY=true
+    fi
+
     echo -e "\n${BLUE}[3/7] Gateway Configuration Setup${NC}"
 
     # Domain
-    read -p "Enter Domain Name (e.g. mail.example.com) [Press ENTER for localhost / IP]: " DOMAIN_NAME
     if [[ -z "$DOMAIN_NAME" ]]; then
-        DOMAIN_NAME="localhost"
+        if [[ "$IS_TTY" == "true" ]]; then
+            read -p "Enter Domain Name (e.g. mail.example.com) [Press ENTER for localhost / IP]: " INPUT_DOMAIN
+            DOMAIN_NAME=${INPUT_DOMAIN:-localhost}
+        else
+            DOMAIN_NAME="localhost"
+        fi
     fi
+    echo -e "Domain configured: ${GREEN}${DOMAIN_NAME}${NC}"
 
     # SSL Certificate
     TLS_CERT="certs/fullchain.pem"
     TLS_KEY="certs/privkey.pem"
     mkdir -p "${APP_DIR}/certs"
 
-    if [[ "$DOMAIN_NAME" != "localhost" ]]; then
-        read -p "Do you want to obtain a free Let's Encrypt SSL certificate for '${DOMAIN_NAME}'? (y/N): " USE_LETSENCRYPT
-        if [[ "$USE_LETSENCRYPT" =~ ^[Yy]$ ]]; then
-            read -p "Enter contact email for Let's Encrypt notifications: " LE_EMAIL
-            echo -e "${YELLOW}Running certbot standalone (ensure ports 80 is not blocked)...${NC}"
-            certbot certonly --standalone -d "${DOMAIN_NAME}" --non-interactive --agree-tos -m "${LE_EMAIL}" --preferred-challenges http || {
-                echo -e "${RED}Certbot failed. Falling back to self-signed certificate...${NC}"
-            }
+    # Check if Let's Encrypt cert already exists for this domain
+    if [[ -f "/etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem" ]]; then
+        echo -e "${GREEN}Existing Let's Encrypt certificate found for ${DOMAIN_NAME}.${NC}"
+        TLS_CERT="/etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem"
+        TLS_KEY="/etc/letsencrypt/live/${DOMAIN_NAME}/privkey.pem"
+    elif [[ "$DOMAIN_NAME" != "localhost" && "$DOMAIN_NAME" != "127.0.0.1" ]]; then
+        OBTAIN_LE=false
+        if [[ "$IS_TTY" == "true" ]]; then
+            read -p "Do you want to obtain a free Let's Encrypt SSL certificate for '${DOMAIN_NAME}'? (Y/n): " USE_LETSENCRYPT
+            if [[ ! "$USE_LETSENCRYPT" =~ ^[Nn]$ ]]; then
+                OBTAIN_LE=true
+                read -p "Enter contact email for Let's Encrypt notifications: " LE_EMAIL
+            fi
+        else
+            OBTAIN_LE=true
+        fi
+
+        if [[ "$OBTAIN_LE" == "true" ]]; then
+            LE_EMAIL=${LE_EMAIL:-admin@${DOMAIN_NAME}}
+            echo -e "${YELLOW}Attempting to obtain Let's Encrypt certificate for ${DOMAIN_NAME}...${NC}"
+
+            # Check if web server (e.g. Nginx/Apache) is running on port 80
+            if ss -tlpn | grep -q ':80 '; then
+                # Port 80 in use, try webroot
+                WEBROOT=""
+                if [[ -d "/var/www/letsencrypt" ]]; then
+                    WEBROOT="/var/www/letsencrypt"
+                elif [[ -d "/var/www/html" ]]; then
+                    WEBROOT="/var/www/html"
+                else
+                    mkdir -p /var/www/letsencrypt
+                    WEBROOT="/var/www/letsencrypt"
+                fi
+
+                echo -e "${YELLOW}Port 80 is occupied. Using webroot: ${WEBROOT}...${NC}"
+                certbot certonly --webroot -w "${WEBROOT}" -d "${DOMAIN_NAME}" \
+                    --non-interactive --agree-tos -m "${LE_EMAIL}" --keep-until-expiring || {
+                    echo -e "${YELLOW}Webroot challenge failed, attempting certbot with nginx plugin...${NC}"
+                    certbot certonly --nginx -d "${DOMAIN_NAME}" --non-interactive --agree-tos -m "${LE_EMAIL}" --keep-until-expiring || true
+                }
+            else
+                # Port 80 is free, use standalone
+                echo -e "${YELLOW}Port 80 is free. Running certbot standalone...${NC}"
+                certbot certonly --standalone -d "${DOMAIN_NAME}" \
+                    --non-interactive --agree-tos -m "${LE_EMAIL}" --preferred-challenges http || true
+            fi
+
             if [[ -f "/etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem" ]]; then
                 TLS_CERT="/etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem"
                 TLS_KEY="/etc/letsencrypt/live/${DOMAIN_NAME}/privkey.pem"
-                echo -e "${GREEN}Let's Encrypt certificates configured.${NC}"
+                echo -e "${GREEN}Let's Encrypt certificate obtained successfully.${NC}"
+            else
+                echo -e "${YELLOW}Could not obtain Let's Encrypt cert automatically. Falling back to self-signed cert...${NC}"
             fi
         fi
     fi
@@ -99,30 +207,143 @@ do_install() {
     fi
 
     # Ports
-    read -p "Enter Web Dashboard / API Port [default: 8080]: " INPUT_HTTP_PORT
-    HTTP_PORT=${INPUT_HTTP_PORT:-8080}
+    if [[ -z "$HTTP_PORT" ]]; then
+        if [[ "$IS_TTY" == "true" ]]; then
+            read -p "Enter Web Dashboard / API Port [default: 8080]: " INPUT_HTTP_PORT
+            HTTP_PORT=${INPUT_HTTP_PORT:-8080}
+        else
+            HTTP_PORT=8080
+        fi
+    fi
 
-    read -p "Enter Inbound SMTP Port (Plain/STARTTLS) [default: 2525]: " INPUT_SMTP_PORT
-    SMTP_PORT=${INPUT_SMTP_PORT:-2525}
+    if [[ -z "$SMTP_PORT" ]]; then
+        if [[ "$IS_TTY" == "true" ]]; then
+            read -p "Enter Inbound SMTP Port (Plain/STARTTLS) [default: 2525]: " INPUT_SMTP_PORT
+            SMTP_PORT=${INPUT_SMTP_PORT:-2525}
+        else
+            SMTP_PORT=2525
+        fi
+    fi
 
-    read -p "Enter Inbound SMTP SSL/TLS Port (Implicit 465) [default: 465]: " INPUT_SMTP_TLS_PORT
-    SMTP_TLS_PORT=${INPUT_SMTP_TLS_PORT:-465}
+    if [[ -z "$SMTP_TLS_PORT" ]]; then
+        if [[ "$IS_TTY" == "true" ]]; then
+            read -p "Enter Inbound SMTP SSL/TLS Port (Implicit 465) [default: 465]: " INPUT_SMTP_TLS_PORT
+            SMTP_TLS_PORT=${INPUT_SMTP_TLS_PORT:-465}
+        else
+            SMTP_TLS_PORT=465
+        fi
+    fi
 
     # Admin Credentials
-    read -p "Enter Admin Dashboard Username [default: admin]: " INPUT_ADMIN_USER
-    ADMIN_USER=${INPUT_ADMIN_USER:-admin}
+    if [[ -z "$ADMIN_USER" ]]; then
+        if [[ "$IS_TTY" == "true" ]]; then
+            read -p "Enter Admin Dashboard Username [default: admin]: " INPUT_ADMIN_USER
+            ADMIN_USER=${INPUT_ADMIN_USER:-admin}
+        else
+            ADMIN_USER=admin
+        fi
+    fi
 
-    DEFAULT_ADMIN_PASS=$(openssl rand -base64 12 | tr -dc 'a-zA-Z0-9' | head -c 12)
-    read -p "Enter Admin Password [press Enter to auto-generate: ${DEFAULT_ADMIN_PASS}]: " INPUT_ADMIN_PASS
-    ADMIN_PASS=${INPUT_ADMIN_PASS:-$DEFAULT_ADMIN_PASS}
+    if [[ -z "$ADMIN_PASS" ]]; then
+        DEFAULT_ADMIN_PASS=$(openssl rand -base64 12 | tr -dc 'a-zA-Z0-9' | head -c 12)
+        if [[ "$IS_TTY" == "true" ]]; then
+            read -p "Enter Admin Password [press Enter to auto-generate: ${DEFAULT_ADMIN_PASS}]: " INPUT_ADMIN_PASS
+            ADMIN_PASS=${INPUT_ADMIN_PASS:-$DEFAULT_ADMIN_PASS}
+        else
+            ADMIN_PASS=$DEFAULT_ADMIN_PASS
+        fi
+    fi
 
     JWT_SECRET=$(openssl rand -hex 32)
 
+    # Nginx Reverse Proxy Setup (if Nginx is installed & active)
+    NGINX_CONFIGURED=false
+    if [[ "$ENABLE_NGINX" != "false" ]] && systemctl is-active --quiet nginx 2>/dev/null; then
+        echo -e "\n${BLUE}[Nginx] Configuring Nginx reverse proxy for ${DOMAIN_NAME}...${NC}"
+        NGINX_CONF="/etc/nginx/conf.d/vdl_mail_gateway_${DOMAIN_NAME}.conf"
+        
+        # Check if cert is available for HTTPS proxy
+        if [[ -f "/etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem" ]]; then
+            cat <<EOF > "${NGINX_CONF}"
+# Auto-generated Nginx proxy for VDL Email Gateway
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${DOMAIN_NAME};
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+    }
+
+    location / {
+        return 301 https://\$host\$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name ${DOMAIN_NAME};
+    server_tokens off;
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN_NAME}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    client_max_body_size 25M;
+
+    location / {
+        proxy_pass http://127.0.0.1:${HTTP_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_buffering off;
+    }
+}
+EOF
+        else
+            cat <<EOF > "${NGINX_CONF}"
+# Auto-generated Nginx HTTP proxy for VDL Email Gateway
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ${DOMAIN_NAME};
+    server_tokens off;
+
+    client_max_body_size 25M;
+
+    location / {
+        proxy_pass http://127.0.0.1:${HTTP_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_buffering off;
+    }
+}
+EOF
+        fi
+
+        if nginx -t &>/dev/null; then
+            systemctl reload nginx
+            NGINX_CONFIGURED=true
+            echo -e "${GREEN}Nginx configured and reloaded.${NC}"
+        else
+            echo -e "${RED}Nginx test failed. Removing generated config: ${NGINX_CONF}${NC}"
+            rm -f "${NGINX_CONF}"
+        fi
+    fi
+
     # Write .env
     echo -e "\n${BLUE}[4/7] Generating configuration (.env)...${NC}"
+    BIND_HOST="0.0.0.0"
     cat <<EOF > "${APP_DIR}/.env"
 # Auto-generated by deploy.sh on $(date)
-HOST=0.0.0.0
+HOST=${BIND_HOST}
 HTTP_PORT=${HTTP_PORT}
 SMTP_PORT=${SMTP_PORT}
 SMTP_TLS_PORT=${SMTP_TLS_PORT}
@@ -149,16 +370,18 @@ EOF
     cd "${APP_DIR}"
     mkdir -p "${APP_DIR}/bin"
     go mod tidy
-    CGO_ENABLED=0 go build -ldflags="-s -w" -o "${APP_DIR}/bin/vdl_mail_gateway" ./cmd/server
+    CGO_ENABLED=0 go build -ldflags "-s -w" -o "${APP_DIR}/bin/vdl_mail_gateway" ./cmd/server
     echo -e "${GREEN}Binary compiled successfully: ${APP_DIR}/bin/vdl_mail_gateway${NC}"
 
     # Configure Firewall
     echo -e "\n${BLUE}[6/7] Configuring UFW Firewall...${NC}"
     if ufw status | grep -q "Status: active"; then
-        echo -e "${YELLOW}UFW is active. Opening ports ${HTTP_PORT}, ${SMTP_PORT}, ${SMTP_TLS_PORT}...${NC}"
-        ufw allow "${HTTP_PORT}/tcp" comment "VDL Gateway HTTP" || true
+        echo -e "${YELLOW}UFW is active. Opening ports ${SMTP_PORT}, ${SMTP_TLS_PORT}...${NC}"
         ufw allow "${SMTP_PORT}/tcp" comment "VDL Gateway SMTP Inbound" || true
         ufw allow "${SMTP_TLS_PORT}/tcp" comment "VDL Gateway SMTP TLS" || true
+        if [[ "$NGINX_CONFIGURED" != "true" ]]; then
+            ufw allow "${HTTP_PORT}/tcp" comment "VDL Gateway HTTP" || true
+        fi
     else
         echo -e "${YELLOW}UFW is inactive or not enabled. Skipping port opening.${NC}"
     fi
@@ -194,10 +417,16 @@ EOF
     echo -e "\n${GREEN}======================================================${NC}"
     echo -e "${GREEN}      VDL Email Gateway Installed Successfully!       ${NC}"
     echo -e "${GREEN}======================================================${NC}"
-    echo -e "Web Dashboard URL:  ${CYAN}http://${SERVER_IP}:${HTTP_PORT}${NC}"
+    if [[ "$NGINX_CONFIGURED" == "true" ]]; then
+        echo -e "Web Dashboard URL:  ${CYAN}https://${DOMAIN_NAME}${NC}"
+    else
+        echo -e "Web Dashboard URL:  ${CYAN}http://${DOMAIN_NAME}:${HTTP_PORT}${NC}"
+    fi
+    echo -e "Direct HTTP URL:    ${CYAN}http://${SERVER_IP}:${HTTP_PORT}${NC}"
     echo -e "Admin Username:     ${YELLOW}${ADMIN_USER}${NC}"
     echo -e "Admin Password:     ${YELLOW}${ADMIN_PASS}${NC}"
     echo -e "------------------------------------------------------"
+    echo -e "Inbound SMTP Host:  ${CYAN}${DOMAIN_NAME}${NC}"
     echo -e "Inbound SMTP Port:  ${CYAN}${SMTP_PORT}${NC} (Plain & STARTTLS)"
     echo -e "Inbound SMTP SSL:   ${CYAN}${SMTP_TLS_PORT}${NC} (Direct Implicit TLS)"
     echo -e "Service Status:     $(systemctl is-active ${SERVICE_NAME})"
@@ -274,7 +503,8 @@ do_status() {
 # ------------------------------------------------------------------------------
 case "$1" in
     install)
-        do_install
+        shift
+        do_install "$@"
         ;;
     uninstall)
         do_uninstall

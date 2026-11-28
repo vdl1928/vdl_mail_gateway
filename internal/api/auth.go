@@ -9,7 +9,6 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/vdl/vdl_mail_gateway/internal/config"
-	"github.com/vdl/vdl_mail_gateway/internal/model"
 	"github.com/vdl/vdl_mail_gateway/internal/storage"
 )
 

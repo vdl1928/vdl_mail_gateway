@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vdl/vdl_mail_gateway/internal/crypto"
 	"github.com/vdl/vdl_mail_gateway/internal/model"
 	"github.com/vdl/vdl_mail_gateway/internal/smtpout"
 	"github.com/vdl/vdl_mail_gateway/internal/storage"
@@ -32,6 +33,15 @@ func (h *SendHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
 	if !ok || cred == nil {
 		http.Error(w, `{"error":"Unauthorized"}`, http.StatusUnauthorized)
 		return
+	}
+
+	// Extract API key from header
+	apiKey := ""
+	authHeader := r.Header.Get("Authorization")
+	if strings.HasPrefix(authHeader, "Bearer ") {
+		apiKey = strings.TrimPrefix(authHeader, "Bearer ")
+	} else if key := r.Header.Get("X-API-Key"); key != "" {
+		apiKey = key
 	}
 
 	var req model.SendEmailRequest
@@ -58,6 +68,29 @@ func (h *SendHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Upstream SMTP account is deactivated"})
 		return
+	}
+
+	// Zero-Knowledge authentication & decryption
+	if upstream.IsZeroKnowledge {
+		masterPwd, found := crypto.GetCache().Get(cred.ID, "api")
+		if !found {
+			decrypted, err := crypto.DecryptAESGCM(cred.EncryptedSMTPPasswordAPI, apiKey)
+			if err != nil {
+				w.WriteHeader(http.StatusUnauthorized)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "Invalid API key decryption"})
+				return
+			}
+			if upstream.PasswordHash != "" && crypto.HashPassword(decrypted) != upstream.PasswordHash {
+				w.WriteHeader(http.StatusUnauthorized)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "Verification hash mismatch"})
+				return
+			}
+			masterPwd = decrypted
+			crypto.GetCache().Set(cred.ID, "api", masterPwd, 2*time.Minute)
+		}
+		transientUpstream := *upstream
+		transientUpstream.Password = masterPwd
+		upstream = &transientUpstream
 	}
 
 	sender := req.From

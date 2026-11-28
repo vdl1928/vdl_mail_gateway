@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/vdl/vdl_mail_gateway/internal/config"
+	"github.com/vdl/vdl_mail_gateway/internal/crypto"
 	"github.com/vdl/vdl_mail_gateway/internal/model"
 	"github.com/vdl/vdl_mail_gateway/internal/smtpout"
 	"github.com/vdl/vdl_mail_gateway/internal/storage"
@@ -107,6 +108,16 @@ func (h *AdminHandler) HandleUpstreams(w http.ResponseWriter, r *http.Request) {
 				acc.Encryption = "STARTTLS"
 			}
 		}
+
+		// Zero-Knowledge processing:
+		// Always hash the master password. If Zero-Knowledge is enabled, clear the plaintext password.
+		if acc.Password != "" {
+			acc.PasswordHash = crypto.HashPassword(acc.Password)
+			if acc.IsZeroKnowledge {
+				acc.Password = "" // NEVER store in database!
+			}
+		}
+
 		if err := h.db.CreateUpstreamAccount(&acc); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -140,7 +151,37 @@ func (h *AdminHandler) HandleUpstreamByID(w http.ResponseWriter, r *http.Request
 	}
 
 	if isTest && r.Method == http.MethodPost {
-		if err := smtpout.TestConnection(existing); err != nil {
+		var req struct {
+			Password string `json:"password"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+
+		testAccount := *existing
+		if req.Password != "" {
+			// Verify hash if account is Zero-Knowledge
+			if existing.IsZeroKnowledge && existing.PasswordHash != "" {
+				if crypto.HashPassword(req.Password) != existing.PasswordHash {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(http.StatusBadRequest)
+					_ = json.NewEncoder(w).Encode(map[string]interface{}{
+						"success": false,
+						"error":   "The provided master SMTP password does not match the stored verification hash.",
+					})
+					return
+				}
+			}
+			testAccount.Password = req.Password
+		} else if existing.IsZeroKnowledge {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": false,
+				"error":   "Zero-Knowledge mode is active. Please provide the SMTP password to test the connection.",
+			})
+			return
+		}
+
+		if err := smtpout.TestConnection(&testAccount); err != nil {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -170,10 +211,18 @@ func (h *AdminHandler) HandleUpstreamByID(w http.ResponseWriter, r *http.Request
 			return
 		}
 		updated.ID = id
-		// If password is blank or masked, keep existing
-		if updated.Password == "" || updated.Password == "********" {
+		// If password is updated:
+		if updated.Password != "" && updated.Password != "********" {
+			updated.PasswordHash = crypto.HashPassword(updated.Password)
+			if updated.IsZeroKnowledge {
+				updated.Password = ""
+			}
+		} else {
+			// Keep existing password & hash
 			updated.Password = existing.Password
+			updated.PasswordHash = existing.PasswordHash
 		}
+
 		if err := h.db.UpdateUpstreamAccount(&updated); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -205,39 +254,118 @@ func (h *AdminHandler) HandleApps(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		// Mask sensitive tokens when listing
+		for _, item := range list {
+			if item.AppPassword == "" {
+				item.AppPassword = "•••••••• (Zero-Knowledge Protected)"
+			}
+			if len(item.APIKey) > 12 {
+				item.APIKey = item.APIKey[:8] + "••••••••"
+			}
+		}
 		_ = json.NewEncoder(w).Encode(list)
 
 	case http.MethodPost:
-		var app model.AppCredential
-		if err := json.NewDecoder(r.Body).Decode(&app); err != nil {
-			http.Error(w, `{"error":"Invalid JSON"}`, http.StatusBadRequest)
+		var req model.CreateAppCredentialRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, `{"error":"Invalid JSON: `+err.Error()+`"}`, http.StatusBadRequest)
 			return
 		}
-		if app.Name == "" || app.UpstreamAccountID == 0 {
+		if req.Name == "" || req.UpstreamAccountID == 0 {
 			http.Error(w, `{"error":"Missing required fields: name, upstream_account_id"}`, http.StatusBadRequest)
 			return
 		}
-		// Auto-generate app_username if empty
-		if app.AppUsername == "" {
-			cleanName := strings.ToLower(strings.ReplaceAll(app.Name, " ", "_"))
-			app.AppUsername = fmt.Sprintf("app_%s_%s", cleanName, generateSecureToken("", 3))
-		}
-		// Auto-generate app_password if empty
-		if app.AppPassword == "" {
-			app.AppPassword = generateSecureToken("ap_", 8)
-		}
-		// Auto-generate api_key if empty
-		if app.APIKey == "" {
-			app.APIKey = generateSecureToken("vdl_live_", 16)
-		}
-		app.IsActive = true
 
-		if err := h.db.CreateAppCredential(&app); err != nil {
+		upstream, err := h.db.GetUpstreamAccountByID(req.UpstreamAccountID)
+		if err != nil || upstream == nil {
+			http.Error(w, `{"error":"Selected Upstream account not found"}`, http.StatusBadRequest)
+			return
+		}
+
+		// Resolve master SMTP password
+		resolvedMasterPassword := ""
+		if upstream.IsZeroKnowledge {
+			if req.MasterSMTPPassword != "" {
+				// Field A: verify hash
+				if crypto.HashPassword(req.MasterSMTPPassword) != upstream.PasswordHash {
+					http.Error(w, `{"error":"Provided Master SMTP Password does not match the verification hash"}`, http.StatusBadRequest)
+					return
+				}
+				resolvedMasterPassword = req.MasterSMTPPassword
+			} else if req.ExistingAppPassword != "" {
+				// Field B: decrypt using existing app password
+				existingApps, _ := h.db.GetAppCredentials()
+				decryptedFound := false
+				for _, ea := range existingApps {
+					if ea.UpstreamAccountID == upstream.ID && ea.EncryptedSMTPPasswordApp != "" {
+						dec, decErr := crypto.DecryptAESGCM(ea.EncryptedSMTPPasswordApp, req.ExistingAppPassword)
+						if decErr == nil && crypto.HashPassword(dec) == upstream.PasswordHash {
+							resolvedMasterPassword = dec
+							decryptedFound = true
+							break
+						}
+					}
+				}
+				if !decryptedFound {
+					http.Error(w, `{"error":"Could not decrypt Master Password using the provided existing App Password"}`, http.StatusBadRequest)
+					return
+				}
+			} else {
+				http.Error(w, `{"error":"Zero-Knowledge account requires Master SMTP Password or an Existing App Password to encrypt new credentials"}`, http.StatusBadRequest)
+				return
+			}
+		} else {
+			resolvedMasterPassword = upstream.Password
+		}
+
+		// Auto-generate app_username if empty
+		appUsername := req.AppUsername
+		if appUsername == "" {
+			cleanName := strings.ToLower(strings.ReplaceAll(req.Name, " ", "_"))
+			cleanName = strings.ReplaceAll(cleanName, "-", "_")
+			appUsername = fmt.Sprintf("app_%s_%s", cleanName, generateSecureToken("", 3))
+		}
+
+		// Generate random App Password and API Key
+		rawAppPassword := generateSecureToken("ap_", 8)
+		rawAPIKey := generateSecureToken("vdl_live_", 16)
+
+		// Encrypt master SMTP password with newly generated App Password and API Key
+		encApp, err := crypto.EncryptAESGCM(resolvedMasterPassword, rawAppPassword)
+		if err != nil {
+			http.Error(w, `{"error":"Failed to encrypt password: `+err.Error()+`"}`, http.StatusInternalServerError)
+			return
+		}
+
+		encAPI, err := crypto.EncryptAESGCM(resolvedMasterPassword, rawAPIKey)
+		if err != nil {
+			http.Error(w, `{"error":"Failed to encrypt password: `+err.Error()+`"}`, http.StatusInternalServerError)
+			return
+		}
+
+		appRecord := model.AppCredential{
+			UpstreamAccountID:        upstream.ID,
+			UpstreamAccountName:      upstream.Name,
+			Name:                     req.Name,
+			AppUsername:              appUsername,
+			AppPassword:              rawAppPassword, // Will be returned to user this turn only
+			AppPasswordHash:          crypto.HashPassword(rawAppPassword),
+			APIKey:                   rawAPIKey,      // Will be returned to user this turn only
+			APIKeyHash:               crypto.HashPassword(rawAPIKey),
+			EncryptedSMTPPasswordApp: encApp,
+			EncryptedSMTPPasswordAPI: encAPI,
+			AllowedFrom:              req.AllowedFrom,
+			IsActive:                 true,
+		}
+
+		if err := h.db.CreateAppCredential(&appRecord); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+
+		// Return newly created credentials so user can copy them once
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(app)
+		_ = json.NewEncoder(w).Encode(appRecord)
 
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -260,6 +388,7 @@ func (h *AdminHandler) HandleAppByID(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
+		existing.AppPassword = "••••••••"
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(existing)
 
@@ -270,27 +399,26 @@ func (h *AdminHandler) HandleAppByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		updated.ID = id
-		if updated.AppPassword == "" {
-			updated.AppPassword = existing.AppPassword
+		if updated.Name == "" {
+			updated.Name = existing.Name
 		}
-		if updated.APIKey == "" {
-			updated.APIKey = existing.APIKey
-		}
-		if updated.AppUsername == "" {
-			updated.AppUsername = existing.AppUsername
+		if updated.UpstreamAccountID == 0 {
+			updated.UpstreamAccountID = existing.UpstreamAccountID
 		}
 		if err := h.db.UpdateAppCredential(&updated); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		crypto.GetCache().Invalidate(id)
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(updated)
+		_ = json.NewEncoder(w).Encode(map[string]string{"message": "Updated successfully"})
 
 	case http.MethodDelete:
 		if err := h.db.DeleteAppCredential(id); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		crypto.GetCache().Invalidate(id)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"message": "Deleted successfully"})
 

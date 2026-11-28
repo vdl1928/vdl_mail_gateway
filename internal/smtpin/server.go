@@ -15,6 +15,7 @@ import (
 	"github.com/emersion/go-sasl"
 	"github.com/emersion/go-smtp"
 	"github.com/vdl/vdl_mail_gateway/internal/config"
+	"github.com/vdl/vdl_mail_gateway/internal/crypto"
 	"github.com/vdl/vdl_mail_gateway/internal/model"
 	"github.com/vdl/vdl_mail_gateway/internal/smtpout"
 	"github.com/vdl/vdl_mail_gateway/internal/storage"
@@ -82,10 +83,6 @@ func (s *Session) authenticate(username, password string) error {
 		return errors.New("app credential is deactivated")
 	}
 
-	if cred.AppPassword != password {
-		return errors.New("invalid credentials")
-	}
-
 	upstream, err := s.backend.db.GetUpstreamAccountByID(cred.UpstreamAccountID)
 	if err != nil || upstream == nil {
 		return errors.New("associated upstream account not found")
@@ -95,9 +92,38 @@ func (s *Session) authenticate(username, password string) error {
 		return errors.New("associated upstream account is deactivated")
 	}
 
-	s.appCredential = cred
-	s.upstream = upstream
+	// Zero-Knowledge authentication & decryption
+	if upstream.IsZeroKnowledge {
+		// 1. Check RAM cache (2-minute TTL)
+		masterPwd, found := crypto.GetCache().Get(cred.ID, "app")
+		if !found {
+			// Decrypt upstream master password using user-provided App Password
+			decrypted, err := crypto.DecryptAESGCM(cred.EncryptedSMTPPasswordApp, password)
+			if err != nil {
+				return errors.New("invalid credentials")
+			}
+			// Verify hash against stored upstream verification hash
+			if upstream.PasswordHash != "" && crypto.HashPassword(decrypted) != upstream.PasswordHash {
+				return errors.New("invalid credentials")
+			}
+			masterPwd = decrypted
+			// Store in RAM cache for fast subsequent email dispatches (bulk sends)
+			crypto.GetCache().Set(cred.ID, "app", masterPwd, 2*time.Minute)
+		}
 
+		// Create transient upstream copy holding decrypted password for this session only
+		transientUpstream := *upstream
+		transientUpstream.Password = masterPwd
+		s.upstream = &transientUpstream
+	} else {
+		// Standard authentication
+		if cred.AppPassword != password && cred.AppPasswordHash != crypto.HashPassword(password) {
+			return errors.New("invalid credentials")
+		}
+		s.upstream = upstream
+	}
+
+	s.appCredential = cred
 	_ = s.backend.db.UpdateAppLastUsed(cred.ID)
 	return nil
 }
