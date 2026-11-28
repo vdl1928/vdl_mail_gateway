@@ -74,15 +74,17 @@ func (h *SendHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
 	if upstream.IsZeroKnowledge {
 		masterPwd, found := crypto.GetCache().Get(cred.ID, "api")
 		if !found {
-			decrypted, err := crypto.DecryptAESGCM(cred.EncryptedSMTPPasswordAPI, apiKey)
+			decrypted, err := crypto.ResolveMasterPassword(
+				upstream.IsZeroKnowledge,
+				upstream.Password,
+				upstream.PasswordHash,
+				upstream.EncryptedPassword,
+				cred.EncryptedSMTPPasswordAPI,
+				apiKey,
+			)
 			if err != nil {
 				w.WriteHeader(http.StatusUnauthorized)
-				_ = json.NewEncoder(w).Encode(map[string]string{"error": "Invalid API key decryption"})
-				return
-			}
-			if upstream.PasswordHash != "" && crypto.HashPassword(decrypted) != upstream.PasswordHash {
-				w.WriteHeader(http.StatusUnauthorized)
-				_ = json.NewEncoder(w).Encode(map[string]string{"error": "Verification hash mismatch"})
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "Invalid API key decryption: " + err.Error()})
 				return
 			}
 			masterPwd = decrypted

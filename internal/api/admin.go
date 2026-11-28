@@ -110,11 +110,24 @@ func (h *AdminHandler) HandleUpstreams(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Zero-Knowledge processing:
-		// Always hash the master password. If Zero-Knowledge is enabled, clear the plaintext password.
+		// Always hash the master password. If Zero-Knowledge is enabled, clear the plaintext password and establish Envelope Encryption (UDK).
 		if acc.Password != "" {
 			acc.PasswordHash = crypto.HashPassword(acc.Password)
 			if acc.IsZeroKnowledge {
-				acc.Password = "" // NEVER store in database!
+				udk := crypto.GenerateRandomKey()
+				encPass, err := crypto.EncryptAESGCM(acc.Password, udk)
+				if err != nil {
+					http.Error(w, `{"error":"Failed to encrypt master password with UDK"}`, http.StatusInternalServerError)
+					return
+				}
+				encUDK, err := crypto.EncryptAESGCM(udk, acc.Password)
+				if err != nil {
+					http.Error(w, `{"error":"Failed to encrypt UDK with master password"}`, http.StatusInternalServerError)
+					return
+				}
+				acc.EncryptedPassword = encPass
+				acc.EncryptedUDKByMaster = encUDK
+				acc.Password = "" // NEVER store plaintext!
 			}
 		}
 
@@ -205,22 +218,117 @@ func (h *AdminHandler) HandleUpstreamByID(w http.ResponseWriter, r *http.Request
 		_ = json.NewEncoder(w).Encode(existing)
 
 	case http.MethodPut:
-		var updated model.UpstreamAccount
-		if err := json.NewDecoder(r.Body).Decode(&updated); err != nil {
-			http.Error(w, `{"error":"Invalid JSON"}`, http.StatusBadRequest)
+		var req struct {
+			Name                string `json:"name"`
+			Host                string `json:"host"`
+			Port                int    `json:"port"`
+			Username            string `json:"username"`
+			Password            string `json:"password"`
+			DefaultFrom         string `json:"default_from"`
+			IsZeroKnowledge     bool   `json:"is_zero_knowledge"`
+			Encryption          string `json:"encryption"`
+			IsActive            bool   `json:"is_active"`
+			OldPassword         string `json:"old_password"`
+			ExistingAppPassword string `json:"existing_app_password"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, `{"error":"Invalid JSON: `+err.Error()+`"}`, http.StatusBadRequest)
 			return
 		}
-		updated.ID = id
-		// If password is updated:
-		if updated.Password != "" && updated.Password != "********" {
-			updated.PasswordHash = crypto.HashPassword(updated.Password)
+
+		updated := *existing
+		if req.Name != "" {
+			updated.Name = req.Name
+		}
+		if req.Host != "" {
+			updated.Host = req.Host
+		}
+		if req.Port != 0 {
+			updated.Port = req.Port
+		}
+		if req.Username != "" {
+			updated.Username = req.Username
+		}
+		updated.DefaultFrom = req.DefaultFrom
+		updated.Encryption = req.Encryption
+		updated.IsZeroKnowledge = req.IsZeroKnowledge
+		updated.IsActive = req.IsActive
+
+		// Check if password is being updated
+		if req.Password != "" && req.Password != "********" {
 			if updated.IsZeroKnowledge {
+				// We need the UDK to re-encrypt the new password without breaking existing App Credentials
+				var udk string
+				if req.OldPassword != "" {
+					if crypto.HashPassword(req.OldPassword) != existing.PasswordHash {
+						http.Error(w, `{"error":"Provided Current (Old) Master Password does not match verification hash"}`, http.StatusBadRequest)
+						return
+					}
+					if existing.EncryptedUDKByMaster != "" {
+						dec, err := crypto.DecryptAESGCM(existing.EncryptedUDKByMaster, req.OldPassword)
+						if err == nil {
+							udk = dec
+						}
+					}
+					if udk == "" {
+						// Upgrade legacy account: generate fresh UDK
+						udk = crypto.GenerateRandomKey()
+					}
+				} else if req.ExistingAppPassword != "" {
+					existingApps, _ := h.db.GetAppCredentials()
+					for _, ea := range existingApps {
+						if ea.UpstreamAccountID == existing.ID && ea.EncryptedSMTPPasswordApp != "" {
+							if existing.EncryptedPassword != "" {
+								decUDK, err := crypto.DecryptAESGCM(ea.EncryptedSMTPPasswordApp, req.ExistingAppPassword)
+								if err == nil {
+									testPass, err2 := crypto.DecryptAESGCM(existing.EncryptedPassword, decUDK)
+									if err2 == nil && crypto.HashPassword(testPass) == existing.PasswordHash {
+										udk = decUDK
+										break
+									}
+								}
+							} else {
+								// Legacy
+								decPass, err := crypto.DecryptAESGCM(ea.EncryptedSMTPPasswordApp, req.ExistingAppPassword)
+								if err == nil && crypto.HashPassword(decPass) == existing.PasswordHash {
+									udk = crypto.GenerateRandomKey()
+									break
+								}
+							}
+						}
+					}
+					if udk == "" {
+						http.Error(w, `{"error":"Could not decrypt UDK with the provided App Password"}`, http.StatusBadRequest)
+						return
+					}
+				} else {
+					http.Error(w, `{"error":"Changing master password in Zero-Knowledge mode requires your Current (Old) Master Password or an Existing App Password"}`, http.StatusBadRequest)
+					return
+				}
+
+				// Encrypt NEW password with UDK
+				encPass, err := crypto.EncryptAESGCM(req.Password, udk)
+				if err != nil {
+					http.Error(w, `{"error":"Failed to encrypt password with UDK"}`, http.StatusInternalServerError)
+					return
+				}
+				// Encrypt UDK with NEW password
+				encUDK, err := crypto.EncryptAESGCM(udk, req.Password)
+				if err != nil {
+					http.Error(w, `{"error":"Failed to encrypt UDK with master password"}`, http.StatusInternalServerError)
+					return
+				}
+				updated.EncryptedPassword = encPass
+				updated.EncryptedUDKByMaster = encUDK
+				updated.PasswordHash = crypto.HashPassword(req.Password)
 				updated.Password = ""
+				crypto.GetCache().InvalidateAll()
+			} else {
+				updated.Password = req.Password
+				updated.PasswordHash = crypto.HashPassword(req.Password)
+				updated.EncryptedPassword = ""
+				updated.EncryptedUDKByMaster = ""
 			}
-		} else {
-			// Keep existing password & hash
-			updated.Password = existing.Password
-			updated.PasswordHash = existing.PasswordHash
 		}
 
 		if err := h.db.UpdateUpstreamAccount(&updated); err != nil {
@@ -278,8 +386,8 @@ func (h *AdminHandler) HandleApps(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// Resolve master SMTP password
-		resolvedMasterPassword := ""
+		// Resolve UDK for Envelope Encryption (or master password for standard storage)
+		var udk string
 		if upstream.IsZeroKnowledge {
 			if req.MasterSMTPPassword != "" {
 				// Field A: verify hash
@@ -287,23 +395,52 @@ func (h *AdminHandler) HandleApps(w http.ResponseWriter, r *http.Request) {
 					http.Error(w, `{"error":"Provided Master SMTP Password does not match the verification hash"}`, http.StatusBadRequest)
 					return
 				}
-				resolvedMasterPassword = req.MasterSMTPPassword
+				if upstream.EncryptedUDKByMaster != "" {
+					dec, err := crypto.DecryptAESGCM(upstream.EncryptedUDKByMaster, req.MasterSMTPPassword)
+					if err == nil {
+						udk = dec
+					}
+				}
+				if udk == "" {
+					// Upgrade legacy account on the fly: generate UDK and upgrade upstream
+					udk = crypto.GenerateRandomKey()
+					encPass, _ := crypto.EncryptAESGCM(req.MasterSMTPPassword, udk)
+					encUDK, _ := crypto.EncryptAESGCM(udk, req.MasterSMTPPassword)
+					upstream.EncryptedPassword = encPass
+					upstream.EncryptedUDKByMaster = encUDK
+					_ = h.db.UpdateUpstreamAccount(upstream)
+				}
 			} else if req.ExistingAppPassword != "" {
 				// Field B: decrypt using existing app password
 				existingApps, _ := h.db.GetAppCredentials()
-				decryptedFound := false
 				for _, ea := range existingApps {
 					if ea.UpstreamAccountID == upstream.ID && ea.EncryptedSMTPPasswordApp != "" {
-						dec, decErr := crypto.DecryptAESGCM(ea.EncryptedSMTPPasswordApp, req.ExistingAppPassword)
-						if decErr == nil && crypto.HashPassword(dec) == upstream.PasswordHash {
-							resolvedMasterPassword = dec
-							decryptedFound = true
-							break
+						if upstream.EncryptedPassword != "" {
+							decUDK, err := crypto.DecryptAESGCM(ea.EncryptedSMTPPasswordApp, req.ExistingAppPassword)
+							if err == nil {
+								testPass, err2 := crypto.DecryptAESGCM(upstream.EncryptedPassword, decUDK)
+								if err2 == nil && crypto.HashPassword(testPass) == upstream.PasswordHash {
+									udk = decUDK
+									break
+								}
+							}
+						} else {
+							// Legacy fallback
+							decPass, err := crypto.DecryptAESGCM(ea.EncryptedSMTPPasswordApp, req.ExistingAppPassword)
+							if err == nil && crypto.HashPassword(decPass) == upstream.PasswordHash {
+								udk = crypto.GenerateRandomKey()
+								encPass, _ := crypto.EncryptAESGCM(decPass, udk)
+								encUDK, _ := crypto.EncryptAESGCM(udk, decPass)
+								upstream.EncryptedPassword = encPass
+								upstream.EncryptedUDKByMaster = encUDK
+								_ = h.db.UpdateUpstreamAccount(upstream)
+								break
+							}
 						}
 					}
 				}
-				if !decryptedFound {
-					http.Error(w, `{"error":"Could not decrypt Master Password using the provided existing App Password"}`, http.StatusBadRequest)
+				if udk == "" {
+					http.Error(w, `{"error":"Could not decrypt Upstream Data Key using the provided existing App Password"}`, http.StatusBadRequest)
 					return
 				}
 			} else {
@@ -311,7 +448,7 @@ func (h *AdminHandler) HandleApps(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			resolvedMasterPassword = upstream.Password
+			udk = upstream.Password
 		}
 
 		// Auto-generate app_username if empty
@@ -326,14 +463,14 @@ func (h *AdminHandler) HandleApps(w http.ResponseWriter, r *http.Request) {
 		rawAppPassword := generateSecureToken("ap_", 8)
 		rawAPIKey := generateSecureToken("vdl_live_", 16)
 
-		// Encrypt master SMTP password with newly generated App Password and API Key
-		encApp, err := crypto.EncryptAESGCM(resolvedMasterPassword, rawAppPassword)
+		// Encrypt UDK with newly generated App Password and API Key
+		encApp, err := crypto.EncryptAESGCM(udk, rawAppPassword)
 		if err != nil {
 			http.Error(w, `{"error":"Failed to encrypt password: `+err.Error()+`"}`, http.StatusInternalServerError)
 			return
 		}
 
-		encAPI, err := crypto.EncryptAESGCM(resolvedMasterPassword, rawAPIKey)
+		encAPI, err := crypto.EncryptAESGCM(udk, rawAPIKey)
 		if err != nil {
 			http.Error(w, `{"error":"Failed to encrypt password: `+err.Error()+`"}`, http.StatusInternalServerError)
 			return

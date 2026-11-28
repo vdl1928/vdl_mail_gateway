@@ -19,6 +19,13 @@ func HashPassword(password string) string {
 	return hex.EncodeToString(h[:])
 }
 
+// GenerateRandomKey generates a secure 32-byte (256-bit) random key as a hex string
+func GenerateRandomKey() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
 // deriveKey derives a 32-byte AES key from a passphrase using SHA-256
 func deriveKey(passphrase string) []byte {
 	k := sha256.Sum256([]byte(passphrase))
@@ -137,4 +144,48 @@ func (c *PasswordCache) Invalidate(credID int64) {
 
 	delete(c.items, fmt.Sprintf("%d:app", credID))
 	delete(c.items, fmt.Sprintf("%d:api", credID))
+}
+
+// InvalidateAll clears all cached entries
+func (c *PasswordCache) InvalidateAll() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.items = make(map[string]cachedPassword)
+}
+
+// ResolveMasterPassword resolves the master SMTP password using Envelope Encryption (UDK)
+// or falls back to legacy direct encryption if needed.
+func ResolveMasterPassword(isZK bool, plainPassword, passwordHash, upstreamEncryptedPass, encryptedSecret, clientSecret string) (string, error) {
+	if !isZK {
+		return plainPassword, nil
+	}
+	if encryptedSecret == "" {
+		return "", errors.New("no encrypted credentials found")
+	}
+
+	// 1. Envelope Encryption: upstream has EncryptedPassword (encrypted with UDK)
+	if upstreamEncryptedPass != "" {
+		udk, err := DecryptAESGCM(encryptedSecret, clientSecret)
+		if err != nil {
+			return "", errors.New("failed to decrypt upstream data key: invalid secret")
+		}
+		masterPwd, err := DecryptAESGCM(upstreamEncryptedPass, udk)
+		if err != nil {
+			return "", errors.New("failed to decrypt master password with data key")
+		}
+		if passwordHash != "" && HashPassword(masterPwd) != passwordHash {
+			return "", errors.New("integrity verification failed")
+		}
+		return masterPwd, nil
+	}
+
+	// 2. Legacy direct encryption: encryptedSecret contains master password encrypted directly
+	masterPwd, err := DecryptAESGCM(encryptedSecret, clientSecret)
+	if err != nil {
+		return "", errors.New("failed to decrypt master password: invalid secret")
+	}
+	if passwordHash != "" && HashPassword(masterPwd) != passwordHash {
+		return "", errors.New("integrity verification failed")
+	}
+	return masterPwd, nil
 }

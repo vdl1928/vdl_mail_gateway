@@ -38,16 +38,16 @@ Unlike traditional email relays and mail servers that store master SMTP credenti
 ### Why this is a game-changer:
 1. **Server Database Compromise Immunity**:
    - If your server, disk, or SQLite database is leaked or stolen, the attacker **CANNOT recover your master SMTP password**.
-   - The server **does not store** any decryption keys.
-2. **Client-Keyed Cryptography**:
-   - The master SMTP password is encrypted with the client's **App Password** or **API Key** using **AES-256-GCM**.
-   - Decryption is mathematically impossible without the authorized client actively supplying their secret.
+   - The server **does not store** any decryption keys or plaintext passwords.
+2. **Client-Keyed Envelope Encryption (UDK)**:
+   - Built on standard **Envelope Encryption**: An Upstream Data Key (UDK, 256-bit AES-GCM) encrypts the master SMTP password, and each App Password / API Key encrypts the UDK.
+   - **Seamless Master Password Rotation**: When you change your master SMTP password on the upstream server, you can re-encrypt it using your old password or any active App Password. **All existing App Passwords and API Keys continue to work with ZERO downtime and ZERO client reconfiguration!**
 3. **High-Throughput In-Memory RAM Cache (2-Minute TTL)**:
    - For bulk mailings (e.g. 10,000 emails in a batch), the gateway caches the verified decrypted secret in thread-safe RAM for **2 minutes**.
    - This eliminates repetitive cryptographic overhead while guaranteeing that memory is purged after inactivity.
 4. **Isolated Virtual App Passwords**:
    - Create separate virtual credentials for CRM, Billing, Blog, or Notification systems.
-   - Revoke or disable any individual service with a single click without changing the master password.
+   - Revoke, disable, or edit display names and signatures for any individual service with a single click without changing the master password.
 
 ---
 

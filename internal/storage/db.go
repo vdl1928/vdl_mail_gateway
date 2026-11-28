@@ -98,6 +98,8 @@ func InitDB(dbPath string) (*DB, error) {
 	// Safe alter table migrations if updating an existing database
 	safeAlter(db, "ALTER TABLE upstream_accounts ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE upstream_accounts ADD COLUMN is_zero_knowledge INTEGER NOT NULL DEFAULT 1")
+	safeAlter(db, "ALTER TABLE upstream_accounts ADD COLUMN encrypted_password TEXT NOT NULL DEFAULT ''")
+	safeAlter(db, "ALTER TABLE upstream_accounts ADD COLUMN encrypted_udk_by_master TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN app_password_hash TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN api_key_hash TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN encrypted_smtp_password_app TEXT NOT NULL DEFAULT ''")
@@ -122,7 +124,7 @@ func (s *DB) Close() error {
 
 func (s *DB) GetUpstreamAccounts() ([]*model.UpstreamAccount, error) {
 	rows, err := s.db.Query(`
-		SELECT id, name, host, port, username, password, password_hash, is_zero_knowledge, encryption, default_from, is_active, created_at, updated_at
+		SELECT id, name, host, port, username, password, password_hash, encrypted_password, encrypted_udk_by_master, is_zero_knowledge, encryption, default_from, is_active, created_at, updated_at
 		FROM upstream_accounts ORDER BY id DESC`)
 	if err != nil {
 		return make([]*model.UpstreamAccount, 0), err
@@ -133,7 +135,7 @@ func (s *DB) GetUpstreamAccounts() ([]*model.UpstreamAccount, error) {
 	for rows.Next() {
 		var a model.UpstreamAccount
 		var isActiveInt, isZKInt int
-		if err := rows.Scan(&a.ID, &a.Name, &a.Host, &a.Port, &a.Username, &a.Password, &a.PasswordHash, &isZKInt, &a.Encryption, &a.DefaultFrom, &isActiveInt, &a.CreatedAt, &a.UpdatedAt); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Host, &a.Port, &a.Username, &a.Password, &a.PasswordHash, &a.EncryptedPassword, &a.EncryptedUDKByMaster, &isZKInt, &a.Encryption, &a.DefaultFrom, &isActiveInt, &a.CreatedAt, &a.UpdatedAt); err != nil {
 			return make([]*model.UpstreamAccount, 0), err
 		}
 		a.IsActive = (isActiveInt == 1)
@@ -147,9 +149,9 @@ func (s *DB) GetUpstreamAccountByID(id int64) (*model.UpstreamAccount, error) {
 	var a model.UpstreamAccount
 	var isActiveInt, isZKInt int
 	err := s.db.QueryRow(`
-		SELECT id, name, host, port, username, password, password_hash, is_zero_knowledge, encryption, default_from, is_active, created_at, updated_at
+		SELECT id, name, host, port, username, password, password_hash, encrypted_password, encrypted_udk_by_master, is_zero_knowledge, encryption, default_from, is_active, created_at, updated_at
 		FROM upstream_accounts WHERE id = ?`, id).
-		Scan(&a.ID, &a.Name, &a.Host, &a.Port, &a.Username, &a.Password, &a.PasswordHash, &isZKInt, &a.Encryption, &a.DefaultFrom, &isActiveInt, &a.CreatedAt, &a.UpdatedAt)
+		Scan(&a.ID, &a.Name, &a.Host, &a.Port, &a.Username, &a.Password, &a.PasswordHash, &a.EncryptedPassword, &a.EncryptedUDKByMaster, &isZKInt, &a.Encryption, &a.DefaultFrom, &isActiveInt, &a.CreatedAt, &a.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -169,9 +171,9 @@ func (s *DB) CreateUpstreamAccount(a *model.UpstreamAccount) error {
 		isZKInt = 1
 	}
 	res, err := s.db.Exec(`
-		INSERT INTO upstream_accounts (name, host, port, username, password, password_hash, is_zero_knowledge, encryption, default_from, is_active, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.Name, a.Host, a.Port, a.Username, a.Password, a.PasswordHash, isZKInt, a.Encryption, a.DefaultFrom, isActiveInt, now, now)
+		INSERT INTO upstream_accounts (name, host, port, username, password, password_hash, encrypted_password, encrypted_udk_by_master, is_zero_knowledge, encryption, default_from, is_active, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.Name, a.Host, a.Port, a.Username, a.Password, a.PasswordHash, a.EncryptedPassword, a.EncryptedUDKByMaster, isZKInt, a.Encryption, a.DefaultFrom, isActiveInt, now, now)
 	if err != nil {
 		return err
 	}
@@ -193,9 +195,9 @@ func (s *DB) UpdateUpstreamAccount(a *model.UpstreamAccount) error {
 	}
 	_, err := s.db.Exec(`
 		UPDATE upstream_accounts
-		SET name = ?, host = ?, port = ?, username = ?, password = ?, password_hash = ?, is_zero_knowledge = ?, encryption = ?, default_from = ?, is_active = ?, updated_at = ?
+		SET name = ?, host = ?, port = ?, username = ?, password = ?, password_hash = ?, encrypted_password = ?, encrypted_udk_by_master = ?, is_zero_knowledge = ?, encryption = ?, default_from = ?, is_active = ?, updated_at = ?
 		WHERE id = ?`,
-		a.Name, a.Host, a.Port, a.Username, a.Password, a.PasswordHash, isZKInt, a.Encryption, a.DefaultFrom, isActiveInt, now, a.ID)
+		a.Name, a.Host, a.Port, a.Username, a.Password, a.PasswordHash, a.EncryptedPassword, a.EncryptedUDKByMaster, isZKInt, a.Encryption, a.DefaultFrom, isActiveInt, now, a.ID)
 	return err
 }
 

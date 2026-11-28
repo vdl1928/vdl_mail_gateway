@@ -4,19 +4,21 @@ import "time"
 
 // UpstreamAccount represents a real outbound SMTP account
 type UpstreamAccount struct {
-	ID              int64     `json:"id"`
-	Name            string    `json:"name"`
-	Host            string    `json:"host"`
-	Port            int       `json:"port"`
-	Username        string    `json:"username"`
-	Password        string    `json:"password,omitempty"`
-	PasswordHash    string    `json:"password_hash,omitempty"`     // SHA-256 hash for integrity check
-	IsZeroKnowledge bool      `json:"is_zero_knowledge"`          // If true, master password is NEVER stored
-	Encryption      string    `json:"encryption"`                 // "TLS", "STARTTLS", "NONE"
-	DefaultFrom     string    `json:"default_from"`
-	IsActive        bool      `json:"is_active"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID                   int64     `json:"id"`
+	Name                 string    `json:"name"`
+	Host                 string    `json:"host"`
+	Port                 int       `json:"port"`
+	Username             string    `json:"username"`
+	Password             string    `json:"password,omitempty"`
+	PasswordHash         string    `json:"password_hash,omitempty"`          // SHA-256 hash for integrity check
+	EncryptedPassword    string    `json:"encrypted_password,omitempty"`     // AES-256-GCM encrypted using UDK
+	EncryptedUDKByMaster string    `json:"encrypted_udk_by_master,omitempty"` // AES-256-GCM encrypted UDK using Master SMTP Password
+	IsZeroKnowledge      bool      `json:"is_zero_knowledge"`               // If true, master password is NEVER stored
+	Encryption           string    `json:"encryption"`                      // "TLS", "STARTTLS", "NONE"
+	DefaultFrom          string    `json:"default_from"`
+	IsActive             bool      `json:"is_active"`
+	CreatedAt            time.Time `json:"created_at"`
+	UpdatedAt            time.Time `json:"updated_at"`
 }
 
 // AppCredential represents an application-specific credential (App Password & API Key)

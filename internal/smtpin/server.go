@@ -102,13 +102,16 @@ func (s *Session) authenticate(username, password string) error {
 		// 1. Check RAM cache (2-minute TTL)
 		masterPwd, found := crypto.GetCache().Get(cred.ID, "app")
 		if !found {
-			// Decrypt upstream master password using user-provided App Password
-			decrypted, err := crypto.DecryptAESGCM(cred.EncryptedSMTPPasswordApp, password)
+			// Decrypt upstream master password using user-provided App Password (Envelope Encryption or Legacy)
+			decrypted, err := crypto.ResolveMasterPassword(
+				upstream.IsZeroKnowledge,
+				upstream.Password,
+				upstream.PasswordHash,
+				upstream.EncryptedPassword,
+				cred.EncryptedSMTPPasswordApp,
+				password,
+			)
 			if err != nil {
-				return errors.New("invalid credentials")
-			}
-			// Verify hash against stored upstream verification hash
-			if upstream.PasswordHash != "" && crypto.HashPassword(decrypted) != upstream.PasswordHash {
 				return errors.New("invalid credentials")
 			}
 			masterPwd = decrypted

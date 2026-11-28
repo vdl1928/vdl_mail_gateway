@@ -270,8 +270,28 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="labelMasterPass">Upstream Master Password</label>
-          <input type="password" id="upPassword" placeholder="Master SMTP password" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white text-sm">
+          <input type="password" id="upPassword" oninput="handleUpPasswordInput()" placeholder="Master SMTP password" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white text-sm">
           <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="leaveBlankToKeep">Leave blank when editing to keep unchanged.</p>
+        </div>
+
+        <!-- Zero-Knowledge Re-encryption Section when Changing Password -->
+        <div id="upZkChangeSection" class="hidden p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 rounded-lg space-y-2">
+          <div class="text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span data-i18n="zkEnvelopeTitle">Zero-Knowledge Re-Keying Authorization</span>
+          </div>
+          <p class="text-[11px] text-amber-800 dark:text-amber-400" data-i18n="zkEnvelopeDesc">
+            To update the master password without invalidating existing App Passwords, enter either your Current (Old) Password or any active App Password:
+          </p>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5" data-i18n="fieldOldMasterPassword">Option A: Current (Old) Master Password</label>
+            <input type="password" id="upOldPassword" placeholder="Current master password" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-white">
+          </div>
+          <div class="text-center text-[10px] text-slate-400 uppercase font-bold" data-i18n="orDivider">— OR —</div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-0.5" data-i18n="fieldExistingAppPassword">Option B: Existing Active App Password</label>
+            <input type="password" id="upExistingAppPassword" placeholder="Any working App Password" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-white">
+          </div>
         </div>
 
         <!-- Zero-Knowledge Security Option (Default ON) -->
@@ -455,8 +475,11 @@
         zkKeyDerivation: "Zero-Knowledge Key Derivation",
         zkKeyDerivationDesc: "To generate and encrypt credentials without storing the master password on the server, please enter either the original SMTP Password OR any previously generated App Password:",
         fieldMasterPassword: "Option A: Master SMTP Password",
+        fieldOldMasterPassword: "Option A: Current (Old) Master Password",
         fieldExistingAppPassword: "Option B: Existing Active App Password",
         orDivider: "— OR —",
+        zkEnvelopeTitle: "Zero-Knowledge Re-Keying Authorization",
+        zkEnvelopeDesc: "To update the master password without invalidating existing App Passwords, enter either your Current (Old) Password or any active App Password:",
         zkWarningCannotViewAgain: "Notice: For maximum security, App Passwords and API Keys are never stored in plaintext and CANNOT be viewed again after creation. Make sure to copy them immediately.",
         btnGenerateCredentials: "Generate Credentials",
         credCreatedTitle: "App Credential Created Successfully!",
@@ -528,8 +551,11 @@
         zkKeyDerivation: "Mã hoá Zero-Knowledge",
         zkKeyDerivationDesc: "Để mã hoá và bảo vệ mật khẩu gốc mà không lưu lên máy chủ, vui lòng nhập Mật khẩu SMTP gốc HOẶC một Mật khẩu ứng dụng đã tạo trước đó:",
         fieldMasterPassword: "Cách 1: Nhập mật khẩu SMTP gốc",
+        fieldOldMasterPassword: "Cách 1: Mật khẩu SMTP gốc hiện tại (cũ)",
         fieldExistingAppPassword: "Cách 2: Nhập một mật khẩu ứng dụng cũ đang hoạt động",
         orDivider: "— HOẶC —",
+        zkEnvelopeTitle: "Xác thực cấp lại khoá Zero-Knowledge",
+        zkEnvelopeDesc: "Để đổi mật khẩu gốc mà không làm mất hiệu lực các Mật khẩu ứng dụng đang chạy, vui lòng nhập Mật khẩu gốc hiện tại (cũ) HOẶC một Mật khẩu ứng dụng đang hoạt động:",
         zkWarningCannotViewAgain: "Cảnh báo quan trọng: Nhằm đảm bảo bảo mật tuyệt đối, Mật khẩu ứng dụng và API Key không lưu dạng văn bản và KHÔNG THỂ XEM LẠI sau khi tạo. Hãy sao chép ngay lập tức.",
         btnGenerateCredentials: "Tạo thông tin xác thực",
         credCreatedTitle: "Tạo mật khẩu ứng dụng thành công!",
@@ -601,8 +627,11 @@
         zkKeyDerivation: "ゼロ知識暗号化キー生成",
         zkKeyDerivationDesc: "認証情報を暗号化するために、元のSMTPパスワードまたは既存のアプリパスワードを入力してください:",
         fieldMasterPassword: "方法A: 元のSMTPマスターパスワード",
+        fieldOldMasterPassword: "方法A: 現在の(古い)マスターパスワード",
         fieldExistingAppPassword: "方法B: 既存の有効なアプリパスワード",
         orDivider: "— または —",
+        zkEnvelopeTitle: "ゼロ知識再暗号化認証",
+        zkEnvelopeDesc: "既存のアプリパスワードを無効化せずにマスターパスワードを更新するには、現在の(古い)パスワードまたは有効なアプリパスワードを入力してください:",
         zkWarningCannotViewAgain: "注意: セキュリティ保護のため、パスワードは作成後に再表示できません。今すぐコピーしてください。",
         btnGenerateCredentials: "認証情報を生成",
         credCreatedTitle: "アプリ認証情報を作成しました",
@@ -674,8 +703,11 @@
         zkKeyDerivation: "零知识密钥派生",
         zkKeyDerivationDesc: "为在不泄露主密码的前提下完成加密，请输入原始SMTP密码或已有任意有效应用密码:",
         fieldMasterPassword: "选项A: 输入原始SMTP主密码",
+        fieldOldMasterPassword: "选项A: 当前(旧)SMTP主密码",
         fieldExistingAppPassword: "选项B: 输入已有可用的应用密码",
         orDivider: "— 或 —",
+        zkEnvelopeTitle: "零知识重新加密授权",
+        zkEnvelopeDesc: "为了在不影响已有应用密码的前提下修改主密码，请输入当前(旧)主密码或已有任意可用应用密码:",
         zkWarningCannotViewAgain: "安全警告: 为保证最高安全性，应用密码和API Key不会明文存储，生成后将无法再次查看。请立即复制保存！",
         btnGenerateCredentials: "生成凭据",
         credCreatedTitle: "应用凭据创建成功！",
@@ -747,8 +779,11 @@
         zkKeyDerivation: "영지식 키 유도",
         zkKeyDerivationDesc: "자격 증명을 암호화하기 위해 원본 SMTP 비밀번호 또는 기존 앱 비밀번호를 입력해 주세요:",
         fieldMasterPassword: "옵션 A: 원본 SMTP 마스터 비밀번호",
+        fieldOldMasterPassword: "옵션 A: 현재 (이전) 마스터 비밀번호",
         fieldExistingAppPassword: "옵션 B: 기존 활성 앱 비밀번호",
         orDivider: "— 또는 —",
+        zkEnvelopeTitle: "영지식 키 갱신 인증",
+        zkEnvelopeDesc: "기존 앱 비밀번호를 유지하면서 마스터 비밀번호를 변경하려면 현재(이전) 비밀번호 또는 활성 앱 비밀번호를 입력하세요:",
         zkWarningCannotViewAgain: "주의: 보안을 위해 앱 비밀번호와 API 키는 생성 후 다시 확인할 수 없습니다. 즉시 복사하세요.",
         btnGenerateCredentials: "자격 증명 생성",
         credCreatedTitle: "앱 자격 증명 생성 완료!",
@@ -820,8 +855,11 @@
         zkKeyDerivation: "Dérivation de clé Zéro Connaissance",
         zkKeyDerivationDesc: "Pour chiffrer les identifiants sans stocker le mot de passe maître sur le serveur, veuillez saisir le mot de passe maître OU un mot de passe d'application existant :",
         fieldMasterPassword: "Option A : Mot de passe maître SMTP",
+        fieldOldMasterPassword: "Option A : Mot de passe maître actuel (ancien)",
         fieldExistingAppPassword: "Option B : Mot de passe d'application existant",
         orDivider: "— OU —",
+        zkEnvelopeTitle: "Autorisation de re-chiffrement Zéro Connaissance",
+        zkEnvelopeDesc: "Pour modifier le mot de passe maître sans invalider les mots de passe d'application existants, saisissez le mot de passe actuel (ancien) ou un mot de passe d'application actif :",
         zkWarningCannotViewAgain: "Avertissement de sécurité : Les identifiants ne sont jamais stockés en clair et NE PEUVENT PLUS être visualisés après la création.",
         btnGenerateCredentials: "Générer les identifiants",
         credCreatedTitle: "Identifiants d'application créés !",
@@ -893,8 +931,11 @@
         zkKeyDerivation: "Zero-Knowledge генерация ключа",
         zkKeyDerivationDesc: "Чтобы зашифровать пароль без сохранения на сервере, введите мастер-пароль ИЛИ любой ранее созданный рабочий пароль приложения:",
         fieldMasterPassword: "Вариант А: Исходный мастер-пароль SMTP",
+        fieldOldMasterPassword: "Вариант А: Текущий (старый) мастер-пароль",
         fieldExistingAppPassword: "Вариант Б: Существующий пароль приложения",
         orDivider: "— ИЛИ —",
+        zkEnvelopeTitle: "Авторизация перешифрования Zero-Knowledge",
+        zkEnvelopeDesc: "Чтобы обновить мастер-пароль без инвалидации существующих паролей приложений, введите текущий (старый) пароль или любой активный пароль приложения:",
         zkWarningCannotViewAgain: "Внимание: В целях максимальной безопасности пароли приложений и API-ключи не сохраняются в открытом виде и не могут быть показаны повторно. Скопируйте их прямо сейчас.",
         btnGenerateCredentials: "Сгенерировать",
         credCreatedTitle: "Учетные данные приложения созданы!",
@@ -966,8 +1007,11 @@
         zkKeyDerivation: "ज़ीरो-नॉलेज एन्क्रिप्शन",
         zkKeyDerivationDesc: "सर्वर पर मास्टर पासवर्ड स्टोर किए बिना क्रेडेंशियल्स एन्क्रिप्ट करने के लिए मूल पासवर्ड या मौजूदा ऐप पासवर्ड दर्ज करें:",
         fieldMasterPassword: "विकल्प A: मूल एसएमटीपी मास्टर पासवर्ड",
+        fieldOldMasterPassword: "विकल्प A: वर्तमान (पुराना) मास्टर पासवर्ड",
         fieldExistingAppPassword: "विकल्प B: मौजूदा सक्रिय ऐप पासवर्ड",
         orDivider: "— अथवा —",
+        zkEnvelopeTitle: "ज़ीरो-नॉलेज री-कीइंग प्रमाणीकरण",
+        zkEnvelopeDesc: "मौजूदा ऐप पासवर्ड को अमान्य किए बिना मास्टर पासवर्ड बदलने के लिए वर्तमान पासवर्ड या कोई सक्रिय ऐप पासवर्ड दर्ज करें:",
         zkWarningCannotViewAgain: "सुरक्षा सूचना: अधिकतम सुरक्षा के लिए, पासवर्ड प्लेन-टेक्स्ट में स्टोर नहीं होते और दोबारा नहीं देखे जा सकते। कृपया अभी कॉपी करें।",
         btnGenerateCredentials: "क्रेडेंशियल बनाएं",
         credCreatedTitle: "ऐप क्रेडेंशियल सफलतापूर्वक बनाया गया!",
@@ -1039,8 +1083,11 @@
         zkKeyDerivation: "การสร้างคีย์ Zero-Knowledge",
         zkKeyDerivationDesc: "เพื่อเข้ารหัสข้อมูลรับรองโดยไม่บันทึกรหัสผ่านหลักบนเซิร์ฟเวอร์ กรุณากรอกรหัสผ่านหลัก SMTP หรือรหัสผ่านแอปที่มีอยู่เดิม:",
         fieldMasterPassword: "วิธี A: รหัสผ่านหลัก SMTP",
+        fieldOldMasterPassword: "วิธี A: รหัสผ่านหลักปัจจุบัน (เดิม)",
         fieldExistingAppPassword: "วิธี B: รหัสผ่านแอปที่มีอยู่เดิมที่ยังใช้งานได้",
         orDivider: "— หรือ —",
+        zkEnvelopeTitle: "การยืนยันการเข้ารหัสใหม่แบบ Zero-Knowledge",
+        zkEnvelopeDesc: "เพื่อเปลี่ยนรหัสผ่านหลักโดยไม่กระทบรหัสผ่านแอปเดิม กรุณากรอกรหัสผ่านหลักปัจจุบัน (เดิม) หรือรหัสผ่านแอปที่ใช้งานได้:",
         zkWarningCannotViewAgain: "คำเตือน: เพื่อความปลอดภัยสูงสุด รหัสผ่านแอปจะไม่ถูกเก็บเป็นข้อความธรรมดาและจะไม่สามารถดูซ้ำได้ กรุณาคัดลอกทันที",
         btnGenerateCredentials: "สร้างข้อมูลรับรอง",
         credCreatedTitle: "สร้างข้อมูลรับรองสำเร็จแล้ว!",
@@ -1325,6 +1372,18 @@
       }
     }
 
+    function handleUpPasswordInput() {
+      const id = document.getElementById('upId').value;
+      const isZK = document.getElementById('upZeroKnowledge').checked;
+      const pwd = document.getElementById('upPassword').value.trim();
+      const zkSection = document.getElementById('upZkChangeSection');
+      if (id && isZK && pwd.length > 0) {
+        zkSection.classList.remove('hidden');
+      } else {
+        zkSection.classList.add('hidden');
+      }
+    }
+
     function openCreateUpstreamModal() {
       document.getElementById('upstreamModalTitle').textContent = t('addUpstreamTitle');
       document.getElementById('upId').value = '';
@@ -1334,6 +1393,9 @@
       document.getElementById('upEncryption').value = 'TLS';
       document.getElementById('upUsername').value = '';
       document.getElementById('upPassword').value = '';
+      document.getElementById('upOldPassword').value = '';
+      document.getElementById('upExistingAppPassword').value = '';
+      document.getElementById('upZkChangeSection').classList.add('hidden');
       document.getElementById('upDefaultFrom').value = '';
       document.getElementById('upZeroKnowledge').checked = true;
       document.getElementById('upActive').checked = true;
@@ -1351,6 +1413,9 @@
       document.getElementById('upEncryption').value = u.encryption;
       document.getElementById('upUsername').value = u.username;
       document.getElementById('upPassword').value = '';
+      document.getElementById('upOldPassword').value = '';
+      document.getElementById('upExistingAppPassword').value = '';
+      document.getElementById('upZkChangeSection').classList.add('hidden');
       document.getElementById('upDefaultFrom').value = u.default_from;
       document.getElementById('upZeroKnowledge').checked = u.is_zero_knowledge;
       document.getElementById('upActive').checked = u.is_active;
@@ -1367,6 +1432,8 @@
         encryption: document.getElementById('upEncryption').value,
         username: document.getElementById('upUsername').value,
         password: document.getElementById('upPassword').value,
+        old_password: document.getElementById('upOldPassword').value,
+        existing_app_password: document.getElementById('upExistingAppPassword').value,
         default_from: document.getElementById('upDefaultFrom').value,
         is_zero_knowledge: document.getElementById('upZeroKnowledge').checked,
         is_active: document.getElementById('upActive').checked
