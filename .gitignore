@@ -1,0 +1,41 @@
+# Environment and configuration
+.env
+*.env.local
+
+# Database and SQLite files
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+
+# SSL / TLS certificates and keys
+certs/
+*.pem
+*.key
+*.crt
+
+# Compiled binaries and build output
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+dist/
+build/
+vdl_mail_gateway
+
+# Logs
+*.log
+logs/
+
+# IDE and Editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS specific
+.DS_Store
+Thumbs.db

@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VDL Email Gateway - Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    [x-cloak] { display: none !important; }
+    .status-badge { display: inline-flex; align-items: center; px-2.5; py-0.5; border-radius: 9999px; font-size: 0.75rem; font-weight: 500; }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans antialiased flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
+          <i class="fa-solid fa-paper-plane text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white">VDL Email Gateway</h1>
+          <p class="text-xs text-slate-400">Multi-Account SMTP Relay & Audit Manager</p>
+        </div>
+      </div>
+      <div id="authActions" class="flex items-center space-x-4 hidden">
+        <span id="adminGreeting" class="text-sm text-slate-300"></span>
+        <button onclick="logout()" class="px-3 py-1.5 text-xs font-medium rounded-md bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
+          <i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Login Modal / Screen -->
+  <div id="loginScreen" class="flex-1 flex items-center justify-center px-4 py-12">
+    <div class="max-w-md w-full bg-slate-800 border border-slate-700 rounded-2xl p-8 shadow-2xl">
+      <div class="text-center mb-6">
+        <h2 class="text-2xl font-bold text-white">Sign In</h2>
+        <p class="text-sm text-slate-400 mt-1">Access the VDL Email Gateway admin panel</p>
+      </div>
+      <div id="loginError" class="hidden mb-4 p-3 bg-red-900/50 border border-red-700 text-red-200 text-sm rounded-lg"></div>
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Username</label>
+          <input type="text" id="loginUser" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Password</label>
+          <input type="password" id="loginPass" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-indigo-500">
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium shadow-lg shadow-indigo-600/30 transition">
+          Authenticate
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Dashboard Content -->
+  <main id="dashboardScreen" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 hidden">
+    <!-- Stats Row -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4">
+        <div class="text-xs text-slate-400 font-medium">Total Emails Sent</div>
+        <div id="statTotal" class="text-2xl font-bold text-white mt-1">0</div>
+      </div>
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4">
+        <div class="text-xs text-emerald-400 font-medium">Dispatched Successfully</div>
+        <div id="statSuccess" class="text-2xl font-bold text-emerald-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4">
+        <div class="text-xs text-rose-400 font-medium">Delivery Failures</div>
+        <div id="statFailed" class="text-2xl font-bold text-rose-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4">
+        <div class="text-xs text-indigo-400 font-medium">Active App Credentials</div>
+        <div id="statApps" class="text-2xl font-bold text-indigo-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4">
+        <div class="text-xs text-amber-400 font-medium">Active Upstreams</div>
+        <div id="statUpstreams" class="text-2xl font-bold text-amber-400 mt-1">0</div>
+      </div>
+    </div>
+
+    <!-- Tab Buttons -->
+    <div class="flex border-b border-slate-700 space-x-8 mb-6">
+      <button onclick="switchTab('logs')" id="tabBtn-logs" class="pb-3 text-sm font-medium border-b-2 border-indigo-500 text-indigo-400 flex items-center space-x-2">
+        <i class="fa-solid fa-list-check"></i> <span>Audit Email Logs</span>
+      </button>
+      <button onclick="switchTab('apps')" id="tabBtn-apps" class="pb-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
+        <i class="fa-solid fa-key"></i> <span>App Passwords & API Keys</span>
+      </button>
+      <button onclick="switchTab('upstreams')" id="tabBtn-upstreams" class="pb-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2">
+        <i class="fa-solid fa-server"></i> <span>Upstream SMTP Accounts</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: EMAIL AUDIT LOGS -->
+    <div id="tabContent-logs">
+      <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 mb-4 flex flex-col md:flex-row gap-4 justify-between items-center">
+        <div class="flex flex-1 w-full gap-3">
+          <input type="text" id="logSearch" placeholder="Search by recipient, subject, app..." oninput="debounceLoadLogs()"
+                 class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+          <select id="logStatusFilter" onchange="loadLogs()"
+                  class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+            <option value="ALL">All Status</option>
+            <option value="SUCCESS">Success</option>
+            <option value="FAILED">Failed</option>
+          </select>
+        </div>
+        <button onclick="loadLogs()" class="px-4 py-2 text-sm bg-slate-700 hover:bg-slate-600 rounded-lg text-slate-200 flex items-center space-x-1.5 transition">
+          <i class="fa-solid fa-rotate-right"></i> <span>Refresh</span>
+        </button>
+      </div>
+
+      <div class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden shadow-lg">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-900/80 text-xs text-slate-400 uppercase tracking-wider border-b border-slate-700">
+              <tr>
+                <th class="px-4 py-3">Time</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3">Channel</th>
+                <th class="px-4 py-3">App Credential</th>
+                <th class="px-4 py-3">Sender (From)</th>
+                <th class="px-4 py-3">Recipient (To)</th>
+                <th class="px-4 py-3">Subject</th>
+                <th class="px-4 py-3 text-right">Details</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody" class="divide-y divide-slate-700/60">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: APP PASSWORDS & API KEYS -->
+    <div id="tabContent-apps" class="hidden">
+      <div class="flex justify-between items-center mb-6">
+        <div>
+          <h2 class="text-lg font-semibold text-white">App Credentials & API Keys</h2>
+          <p class="text-xs text-slate-400">Manage client applications, generate dedicated App Passwords for SMTP or API Keys for REST API.</p>
+        </div>
+        <button onclick="openCreateAppModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium shadow-lg shadow-indigo-600/30 transition flex items-center space-x-2">
+          <i class="fa-solid fa-plus"></i> <span>Create New App Credential</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="appsList">
+        <!-- Rendered via JS -->
+      </div>
+    </div>
+
+    <!-- TAB 3: UPSTREAM SMTP ACCOUNTS -->
+    <div id="tabContent-upstreams" class="hidden">
+      <div class="flex justify-between items-center mb-6">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Upstream SMTP Servers</h2>
+          <p class="text-xs text-slate-400">Real outbound SMTP accounts (Google Workspace, SendGrid, Amazon SES, or custom mail server).</p>
+        </div>
+        <button onclick="openCreateUpstreamModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium shadow-lg shadow-indigo-600/30 transition flex items-center space-x-2">
+          <i class="fa-solid fa-plus"></i> <span>Add Upstream Account</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="upstreamsList">
+        <!-- Rendered via JS -->
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL: Log Detail -->
+  <div id="logDetailModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+        <h3 class="text-lg font-bold text-white flex items-center space-x-2">
+          <i class="fa-solid fa-circle-info text-indigo-400"></i>
+          <span>Email Audit Detail</span>
+        </h3>
+        <button onclick="closeModal('logDetailModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="logDetailContent" class="space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Create / Edit Upstream -->
+  <div id="upstreamModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+        <h3 id="upstreamModalTitle" class="text-lg font-bold text-white">Add Upstream Account</h3>
+        <button onclick="closeModal('upstreamModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="saveUpstream(event)" class="space-y-3">
+        <input type="hidden" id="upId">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Friendly Name</label>
+          <input type="text" id="upName" required placeholder="e.g. Google Workspace Outbound" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">SMTP Host</label>
+            <input type="text" id="upHost" required placeholder="smtp.gmail.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Port</label>
+            <input type="number" id="upPort" required value="465" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Encryption</label>
+            <select id="upEncryption" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+              <option value="TLS">SSL/TLS (Implicit 465)</option>
+              <option value="STARTTLS">STARTTLS (587 / 25)</option>
+              <option value="NONE">Plain / None</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Default From Email</label>
+            <input type="email" id="upDefaultFrom" placeholder="notify@domain.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Upstream Username</label>
+          <input type="text" id="upUsername" required placeholder="sender@domain.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Upstream Password / App Password</label>
+          <input type="password" id="upPassword" placeholder="Master SMTP password" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+          <p class="text-[11px] text-slate-400 mt-0.5">Leave blank when editing to keep unchanged.</p>
+        </div>
+        <div class="flex items-center space-x-2 pt-2">
+          <input type="checkbox" id="upActive" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+          <label for="upActive" class="text-xs text-slate-300">Account is Active</label>
+        </div>
+        <div class="flex justify-end space-x-2 pt-4">
+          <button type="button" onclick="closeModal('upstreamModal')" class="px-4 py-2 bg-slate-700 text-slate-200 text-sm rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg">Save Upstream</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Create App Credential -->
+  <div id="appModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+        <h3 class="text-lg font-bold text-white">Create App Credential / API Key</h3>
+        <button onclick="closeModal('appModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="saveApp(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Application Name</label>
+          <input type="text" id="appName" required placeholder="e.g. CRM System, Billing Bot, Blog" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Target Upstream SMTP Server</label>
+          <select id="appUpstreamSelect" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Allowed Sender Whitelist (Optional)</label>
+          <input type="text" id="appAllowedFrom" placeholder="e.g. billing@domain.com, @mydomain.com" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm">
+          <p class="text-[11px] text-slate-400 mt-0.5">Comma-separated emails or @domain. Leave blank to allow any sender.</p>
+        </div>
+        <div class="p-3 bg-indigo-950/40 border border-indigo-800/60 rounded-lg text-xs text-indigo-300">
+          <i class="fa-solid fa-circle-info mr-1"></i>
+          App Username, high-entropy App Password, and REST API Key will be generated automatically upon creation.
+        </div>
+        <div class="flex justify-end space-x-2 pt-4">
+          <button type="button" onclick="closeModal('appModal')" class="px-4 py-2 bg-slate-700 text-slate-200 text-sm rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg">Generate Credentials</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SCRIPT -->
+  <script>
+    let token = localStorage.getItem('vdl_token') || '';
+    let upstreamsCache = [];
+
+    function init() {
+      if (token) {
+        showDashboard();
+      } else {
+        document.getElementById('loginScreen').classList.remove('hidden');
+        document.getElementById('dashboardScreen').classList.add('hidden');
+        document.getElementById('authActions').classList.add('hidden');
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('loginUser').value;
+      const p = document.getElementById('loginPass').value;
+      const errBox = document.getElementById('loginError');
+      errBox.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: u, password: p })
+        });
+        const data = await res.json();
+        if (res.ok && data.token) {
+          token = data.token;
+          localStorage.setItem('vdl_token', token);
+          document.cookie = `admin_token=${token}; path=/; max-age=86400; SameSite=Lax`;
+          showDashboard();
+        } else {
+          errBox.textContent = data.error || 'Login failed';
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        errBox.textContent = 'Server connection error';
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('vdl_token');
+      document.cookie = 'admin_token=; path=/; max-age=0';
+      location.reload();
+    }
+
+    function showDashboard() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('dashboardScreen').classList.remove('hidden');
+      document.getElementById('authActions').classList.remove('hidden');
+      document.getElementById('adminGreeting').textContent = 'Admin Console';
+      loadStats();
+      loadLogs();
+      loadUpstreams();
+      loadApps();
+    }
+
+    async function authFetch(url, options = {}) {
+      options.headers = options.headers || {};
+      options.headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch(url, options);
+      if (res.status === 401) {
+        logout();
+      }
+      return res;
+    }
+
+    async function loadStats() {
+      try {
+        const res = await authFetch('/api/admin/stats');
+        if (res.ok) {
+          const s = await res.json();
+          document.getElementById('statTotal').textContent = s.total_emails || 0;
+          document.getElementById('statSuccess').textContent = s.success_emails || 0;
+          document.getElementById('statFailed').textContent = s.failed_emails || 0;
+          document.getElementById('statApps').textContent = s.active_apps || 0;
+          document.getElementById('statUpstreams').textContent = s.active_upstreams || 0;
+        }
+      } catch (e) {}
+    }
+
+    // Tabs
+    function switchTab(tab) {
+      ['logs', 'apps', 'upstreams'].forEach(t => {
+        document.getElementById(`tabContent-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (t === tab) {
+          btn.className = 'pb-3 text-sm font-medium border-b-2 border-indigo-500 text-indigo-400 flex items-center space-x-2';
+        } else {
+          btn.className = 'pb-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center space-x-2';
+        }
+      });
+      if (tab === 'logs') loadLogs();
+      if (tab === 'apps') loadApps();
+      if (tab === 'upstreams') loadUpstreams();
+    }
+
+    // Logs
+    let debounceTimer;
+    function debounceLoadLogs() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(loadLogs, 300);
+    }
+
+    async function loadLogs() {
+      const search = document.getElementById('logSearch').value;
+      const status = document.getElementById('logStatusFilter').value;
+      const res = await authFetch(`/api/admin/logs?limit=50&status=${status}&search=${encodeURIComponent(search)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const tbody = document.getElementById('logsTableBody');
+        tbody.innerHTML = '';
+        if (!data.logs || data.logs.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-500">No email records found.</td></tr>`;
+          return;
+        }
+        data.logs.forEach(l => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-700/40 transition cursor-pointer';
+          tr.onclick = () => openLogDetail(l);
+          const isSuccess = l.status === 'SUCCESS';
+          const badgeClass = isSuccess ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800';
+          const protoBadge = l.protocol === 'SMTP' ? 'bg-blue-950 text-blue-400 border border-blue-800' : 'bg-purple-950 text-purple-400 border border-purple-800';
+          const dt = new Date(l.created_at).toLocaleString();
+
+          tr.innerHTML = `
+            <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-400">${dt}</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 text-xs rounded-full ${badgeClass}">${l.status}</span></td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 text-[11px] rounded ${protoBadge}">${l.protocol}</span></td>
+            <td class="px-4 py-3 font-medium text-slate-200">${escapeHtml(l.app_credential_name || '-')}</td>
+            <td class="px-4 py-3 text-xs text-slate-300">${escapeHtml(l.from_address)}</td>
+            <td class="px-4 py-3 text-xs text-slate-300 truncate max-w-[150px]">${escapeHtml(l.to_addresses)}</td>
+            <td class="px-4 py-3 text-xs text-slate-200 truncate max-w-[180px] font-medium">${escapeHtml(l.subject)}</td>
+            <td class="px-4 py-3 text-right"><i class="fa-solid fa-chevron-right text-xs text-slate-500"></i></td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    function openLogDetail(l) {
+      const content = document.getElementById('logDetailContent');
+      content.innerHTML = `
+        <div class="grid grid-cols-2 gap-2 bg-slate-900 p-3 rounded-lg border border-slate-700">
+          <div><span class="text-slate-400">Time:</span> ${new Date(l.created_at).toLocaleString()}</div>
+          <div><span class="text-slate-400">Protocol:</span> ${l.protocol} (Client IP: ${l.client_ip || 'N/A'})</div>
+          <div><span class="text-slate-400">App Name:</span> ${escapeHtml(l.app_credential_name)} (ID: ${l.app_credential_id})</div>
+          <div><span class="text-slate-400">Upstream Account:</span> ${escapeHtml(l.upstream_account_name)} (ID: ${l.upstream_account_id})</div>
+          <div class="col-span-2"><span class="text-slate-400">From:</span> ${escapeHtml(l.from_address)}</div>
+          <div class="col-span-2"><span class="text-slate-400">To:</span> ${escapeHtml(l.to_addresses)}</div>
+          <div class="col-span-2"><span class="text-slate-400">Subject:</span> <strong>${escapeHtml(l.subject)}</strong></div>
+          <div class="col-span-2"><span class="text-slate-400">Message-ID:</span> <code class="text-xs bg-slate-800 px-1 py-0.5 rounded text-indigo-300">${escapeHtml(l.message_id || 'N/A')}</code></div>
+          <div><span class="text-slate-400">Size:</span> ${(l.size_bytes / 1024).toFixed(1)} KB</div>
+          <div><span class="text-slate-400">Delivery Status:</span> <strong class="${l.status === 'SUCCESS' ? 'text-emerald-400' : 'text-rose-400'}">${l.status}</strong></div>
+        </div>
+        ${l.error_message ? `
+          <div>
+            <span class="text-xs font-semibold text-rose-400 uppercase tracking-wide">Error Diagnostics:</span>
+            <pre class="bg-rose-950/40 border border-rose-800 p-3 rounded-lg text-xs text-rose-200 mt-1 whitespace-pre-wrap">${escapeHtml(l.error_message)}</pre>
+          </div>
+        ` : ''}
+        ${l.upstream_response ? `
+          <div>
+            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wide">Upstream SMTP Server Response:</span>
+            <pre class="bg-slate-900 border border-slate-700 p-3 rounded-lg text-xs text-slate-300 mt-1 whitespace-pre-wrap">${escapeHtml(l.upstream_response)}</pre>
+          </div>
+        ` : ''}
+      `;
+      document.getElementById('logDetailModal').classList.remove('hidden');
+    }
+
+    // Upstreams
+    async function loadUpstreams() {
+      const res = await authFetch('/api/admin/upstreams');
+      if (res.ok) {
+        upstreamsCache = await res.json();
+        const list = document.getElementById('upstreamsList');
+        list.innerHTML = '';
+        if (upstreamsCache.length === 0) {
+          list.innerHTML = `<div class="col-span-3 text-center py-12 text-slate-500">No upstream accounts configured yet. Click "Add Upstream Account" above.</div>`;
+          return;
+        }
+        upstreamsCache.forEach(u => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-800 border border-slate-700 rounded-xl p-5 shadow-lg flex flex-col justify-between';
+          card.innerHTML = `
+            <div>
+              <div class="flex justify-between items-start mb-2">
+                <h3 class="font-bold text-white text-base">${escapeHtml(u.name)}</h3>
+                <span class="px-2 py-0.5 text-xs rounded-full ${u.is_active ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-slate-700 text-slate-400'}">
+                  ${u.is_active ? 'Active' : 'Disabled'}
+                </span>
+              </div>
+              <div class="space-y-1.5 text-xs text-slate-300 mt-3">
+                <div><span class="text-slate-500">Host:</span> <strong class="text-white">${escapeHtml(u.host)}:${u.port}</strong> (${u.encryption})</div>
+                <div><span class="text-slate-500">Username:</span> ${escapeHtml(u.username)}</div>
+                <div><span class="text-slate-500">Default From:</span> ${escapeHtml(u.default_from || '(None)')}</div>
+              </div>
+            </div>
+            <div class="border-t border-slate-700/80 pt-3 mt-4 flex items-center justify-between">
+              <button onclick="testUpstream(${u.id})" id="testBtn-${u.id}" class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-2.5 py-1.5 rounded transition">
+                <i class="fa-solid fa-vial mr-1"></i> Test Link
+              </button>
+              <div class="space-x-1">
+                <button onclick="editUpstream(${u.id})" class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 p-1.5 rounded"><i class="fa-solid fa-pen"></i></button>
+                <button onclick="deleteUpstream(${u.id})" class="text-xs bg-rose-900/60 hover:bg-rose-800 text-rose-200 p-1.5 rounded"><i class="fa-solid fa-trash"></i></button>
+              </div>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      }
+    }
+
+    async function testUpstream(id) {
+      const btn = document.getElementById(`testBtn-${id}`);
+      const oldHtml = btn.innerHTML;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Testing...`;
+      try {
+        const res = await authFetch(`/api/admin/upstreams/${id}/test`, { method: 'POST' });
+        const d = await res.json();
+        if (res.ok && d.success) {
+          alert(`Success: ${d.message}`);
+        } else {
+          alert(`Test Connection Failed:\n${d.error || 'Unknown error'}`);
+        }
+      } catch (e) {
+        alert('Network error testing upstream');
+      } finally {
+        btn.innerHTML = oldHtml;
+      }
+    }
+
+    function openCreateUpstreamModal() {
+      document.getElementById('upstreamModalTitle').textContent = 'Add Upstream Account';
+      document.getElementById('upId').value = '';
+      document.getElementById('upName').value = '';
+      document.getElementById('upHost').value = '';
+      document.getElementById('upPort').value = 465;
+      document.getElementById('upEncryption').value = 'TLS';
+      document.getElementById('upUsername').value = '';
+      document.getElementById('upPassword').value = '';
+      document.getElementById('upDefaultFrom').value = '';
+      document.getElementById('upActive').checked = true;
+      document.getElementById('upstreamModal').classList.remove('hidden');
+    }
+
+    function editUpstream(id) {
+      const u = upstreamsCache.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('upstreamModalTitle').textContent = 'Edit Upstream Account';
+      document.getElementById('upId').value = u.id;
+      document.getElementById('upName').value = u.name;
+      document.getElementById('upHost').value = u.host;
+      document.getElementById('upPort').value = u.port;
+      document.getElementById('upEncryption').value = u.encryption;
+      document.getElementById('upUsername').value = u.username;
+      document.getElementById('upPassword').value = '';
+      document.getElementById('upDefaultFrom').value = u.default_from;
+      document.getElementById('upActive').checked = u.is_active;
+      document.getElementById('upstreamModal').classList.remove('hidden');
+    }
+
+    async function saveUpstream(e) {
+      e.preventDefault();
+      const id = document.getElementById('upId').value;
+      const payload = {
+        name: document.getElementById('upName').value,
+        host: document.getElementById('upHost').value,
+        port: parseInt(document.getElementById('upPort').value),
+        encryption: document.getElementById('upEncryption').value,
+        username: document.getElementById('upUsername').value,
+        password: document.getElementById('upPassword').value,
+        default_from: document.getElementById('upDefaultFrom').value,
+        is_active: document.getElementById('upActive').checked
+      };
+
+      const url = id ? `/api/admin/upstreams/${id}` : '/api/admin/upstreams';
+      const method = id ? 'PUT' : 'POST';
+
+      const res = await authFetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        closeModal('upstreamModal');
+        loadUpstreams();
+        loadStats();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Failed saving upstream');
+      }
+    }
+
+    async function deleteUpstream(id) {
+      if (!confirm('Are you sure you want to delete this Upstream account? All associated App Credentials will also be deleted!')) return;
+      const res = await authFetch(`/api/admin/upstreams/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        loadUpstreams();
+        loadApps();
+        loadStats();
+      }
+    }
+
+    // Apps
+    async function loadApps() {
+      const res = await authFetch('/api/admin/apps');
+      if (res.ok) {
+        const apps = await res.json();
+        const list = document.getElementById('appsList');
+        list.innerHTML = '';
+        if (apps.length === 0) {
+          list.innerHTML = `<div class="col-span-3 text-center py-12 text-slate-500">No App Credentials generated yet. Click "Create New App Credential" above.</div>`;
+          return;
+        }
+        apps.forEach(a => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-800 border border-slate-700 rounded-xl p-5 shadow-lg flex flex-col justify-between';
+          card.innerHTML = `
+            <div>
+              <div class="flex justify-between items-start mb-2">
+                <div>
+                  <h3 class="font-bold text-white text-base">${escapeHtml(a.name)}</h3>
+                  <p class="text-xs text-indigo-400">Routes to: ${escapeHtml(a.upstream_account_name || 'Upstream #' + a.upstream_account_id)}</p>
+                </div>
+                <button onclick="toggleAppActive(${a.id}, ${!a.is_active})" class="px-2 py-0.5 text-xs rounded-full ${a.is_active ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-slate-700 text-slate-400'}">
+                  ${a.is_active ? 'Active' : 'Disabled'}
+                </button>
+              </div>
+
+              <!-- SMTP Inbound Credentials -->
+              <div class="bg-slate-900 border border-slate-700 rounded-lg p-3 text-xs space-y-2 mt-3">
+                <div class="text-[11px] font-bold uppercase text-slate-400 tracking-wider flex items-center justify-between">
+                  <span>Inbound SMTP Login</span>
+                  <span class="text-slate-500 font-normal">Port 2525 / 465</span>
+                </div>
+                <div>
+                  <span class="text-slate-500">Username:</span>
+                  <code class="text-slate-200 select-all font-mono">${escapeHtml(a.app_username)}</code>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div>
+                    <span class="text-slate-500">Password:</span>
+                    <code class="text-amber-300 font-mono select-all">${escapeHtml(a.app_password)}</code>
+                  </div>
+                  <button onclick="copyToClipboard('${a.app_password}')" class="text-slate-400 hover:text-white" title="Copy password"><i class="fa-solid fa-copy"></i></button>
+                </div>
+              </div>
+
+              <!-- REST API Key -->
+              <div class="bg-slate-900 border border-slate-700 rounded-lg p-3 text-xs space-y-1 mt-2">
+                <div class="text-[11px] font-bold uppercase text-slate-400 tracking-wider flex items-center justify-between">
+                  <span>REST API Key</span>
+                  <button onclick="copyToClipboard('${a.api_key}')" class="text-slate-400 hover:text-white" title="Copy API Key"><i class="fa-solid fa-copy"></i></button>
+                </div>
+                <div class="truncate">
+                  <code class="text-purple-300 font-mono select-all">${escapeHtml(a.api_key)}</code>
+                </div>
+              </div>
+
+              <div class="text-xs text-slate-400 mt-3 space-y-1">
+                ${a.allowed_from ? `<div><span class="text-slate-500">Sender Filter:</span> <code class="text-slate-300">${escapeHtml(a.allowed_from)}</code></div>` : ''}
+                <div><span class="text-slate-500">Last Used:</span> ${a.last_used_at ? new Date(a.last_used_at).toLocaleString() : 'Never'}</div>
+              </div>
+            </div>
+
+            <div class="border-t border-slate-700/80 pt-3 mt-4 flex justify-between items-center">
+              <button onclick="showIntegrationGuide('${escapeHtml(a.name)}', '${escapeHtml(a.app_username)}', '${escapeHtml(a.app_password)}', '${escapeHtml(a.api_key)}')" class="text-xs text-indigo-400 hover:underline">
+                <i class="fa-solid fa-code mr-1"></i> Client Code Snippet
+              </button>
+              <button onclick="deleteApp(${a.id})" class="text-xs bg-rose-900/60 hover:bg-rose-800 text-rose-200 p-1.5 rounded"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      }
+    }
+
+    async function openCreateAppModal() {
+      // Ensure upstreams are loaded
+      if (upstreamsCache.length === 0) {
+        await loadUpstreams();
+      }
+      const select = document.getElementById('appUpstreamSelect');
+      select.innerHTML = '';
+      if (upstreamsCache.length === 0) {
+        alert('Please add at least one Upstream SMTP Account first!');
+        switchTab('upstreams');
+        return;
+      }
+      upstreamsCache.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = `${u.name} (${u.host}:${u.port})`;
+        select.appendChild(opt);
+      });
+      document.getElementById('appName').value = '';
+      document.getElementById('appAllowedFrom').value = '';
+      document.getElementById('appModal').classList.remove('hidden');
+    }
+
+    async function saveApp(e) {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById('appName').value,
+        upstream_account_id: parseInt(document.getElementById('appUpstreamSelect').value),
+        allowed_from: document.getElementById('appAllowedFrom').value
+      };
+      const res = await authFetch('/api/admin/apps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        closeModal('appModal');
+        loadApps();
+        loadStats();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Failed creating app credential');
+      }
+    }
+
+    async function toggleAppActive(id, newStatus) {
+      const res = await authFetch(`/api/admin/apps/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: newStatus })
+      });
+      if (res.ok) loadApps();
+    }
+
+    async function deleteApp(id) {
+      if (!confirm('Are you sure you want to delete this App Credential? Any service using this credential will no longer be able to send mail.')) return;
+      const res = await authFetch(`/api/admin/apps/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        loadApps();
+        loadStats();
+      }
+    }
+
+    function showIntegrationGuide(name, username, password, apiKey) {
+      const host = window.location.hostname;
+      const content = document.getElementById('logDetailContent');
+      content.innerHTML = `
+        <h4 class="text-sm font-bold text-white mb-2">Integration Guide for [${name}]</h4>
+        <div class="space-y-4">
+          <div>
+            <div class="text-xs font-semibold text-indigo-400 uppercase mb-1">Option 1: Standard Inbound SMTP Client</div>
+            <pre class="bg-slate-900 border border-slate-700 p-3 rounded-lg text-xs text-slate-200 select-all overflow-x-auto font-mono">
+SMTP Server: ${host}
+SMTP Port: 2525 (Plain / STARTTLS) or 465 (Direct SSL/TLS)
+Username: ${username}
+Password: ${password}
+Authentication: Required (PLAIN or LOGIN)</pre>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-purple-400 uppercase mb-1">Option 2: REST API (cURL / Fetch / Axios)</div>
+            <pre class="bg-slate-900 border border-slate-700 p-3 rounded-lg text-xs text-slate-200 select-all overflow-x-auto font-mono">
+curl -X POST http://${host}:8080/api/v1/send \\
+  -H "Authorization: Bearer ${apiKey}" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "to": ["user@example.com"],
+    "subject": "Hello from VDL Gateway",
+    "html": "&lt;h1&gt;It works!&lt;/h1&gt;&lt;p&gt;Securely relayed via VDL Gateway.&lt;/p&gt;"
+  }'</pre>
+          </div>
+        </div>
+      `;
+      document.getElementById('logDetailModal').classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function copyToClipboard(text) {
+      navigator.clipboard.writeText(text);
+      alert('Copied to clipboard!');
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
