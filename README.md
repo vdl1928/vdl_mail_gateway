@@ -164,11 +164,11 @@ Configure your client application with:
 
 ### Method 2: Using the REST API
 
-Send a `POST` request to `http://<your-gateway-ip>:8080/api/v1/send`:
+Send a `POST` request to `https://<your-gateway-domain>/api/v1/send` (or `http://<your-ip>:8080/api/v1/send` if testing directly without a domain):
 
 #### Example with cURL:
 ```bash
-curl -X POST http://localhost:8080/api/v1/send \
+curl -X POST https://your-gateway-domain.com/api/v1/send \
   -H "Authorization: Bearer vdl_live_your_generated_api_key_here" \
   -H "Content-Type: application/json" \
   -d '{
