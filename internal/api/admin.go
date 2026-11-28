@@ -391,17 +391,36 @@ func (h *AdminHandler) HandleAppByID(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(existing)
 
 	case http.MethodPut:
-		var updated model.AppCredential
-		if err := json.NewDecoder(r.Body).Decode(&updated); err != nil {
-			http.Error(w, `{"error":"Invalid JSON"}`, http.StatusBadRequest)
+		var req struct {
+			Name              *string `json:"name"`
+			FromName          *string `json:"from_name"`
+			Signature         *string `json:"signature"`
+			AllowedFrom       *string `json:"allowed_from"`
+			IsActive          *bool   `json:"is_active"`
+			UpstreamAccountID *int64  `json:"upstream_account_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, `{"error":"Invalid JSON: `+err.Error()+`"}`, http.StatusBadRequest)
 			return
 		}
-		updated.ID = id
-		if updated.Name == "" {
-			updated.Name = existing.Name
+		updated := *existing
+		if req.Name != nil && *req.Name != "" {
+			updated.Name = *req.Name
 		}
-		if updated.UpstreamAccountID == 0 {
-			updated.UpstreamAccountID = existing.UpstreamAccountID
+		if req.FromName != nil {
+			updated.FromName = *req.FromName
+		}
+		if req.Signature != nil {
+			updated.Signature = *req.Signature
+		}
+		if req.AllowedFrom != nil {
+			updated.AllowedFrom = *req.AllowedFrom
+		}
+		if req.IsActive != nil {
+			updated.IsActive = *req.IsActive
+		}
+		if req.UpstreamAccountID != nil && *req.UpstreamAccountID != 0 {
+			updated.UpstreamAccountID = *req.UpstreamAccountID
 		}
 		if err := h.db.UpdateAppCredential(&updated); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -409,7 +428,11 @@ func (h *AdminHandler) HandleAppByID(w http.ResponseWriter, r *http.Request) {
 		}
 		crypto.GetCache().Invalidate(id)
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"message": "Updated successfully"})
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": true,
+			"message": "Updated successfully",
+			"app":     updated,
+		})
 
 	case http.MethodDelete:
 		if err := h.db.DeleteAppCredential(id); err != nil {

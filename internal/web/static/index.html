@@ -301,10 +301,11 @@
   <div id="appModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
       <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-3">
-        <h3 class="text-lg font-bold text-slate-900 dark:text-white" data-i18n="createAppTitle">Create App Credential / API Key</h3>
+        <h3 id="appModalTitle" class="text-lg font-bold text-slate-900 dark:text-white" data-i18n="createAppTitle">Create App Credential / API Key</h3>
         <button onclick="closeModal('appModal')" class="text-slate-400 hover:text-slate-600 dark:hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <form onsubmit="saveApp(event)" class="space-y-3">
+        <input type="hidden" id="appId">
         <div>
           <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="labelAppName">Application Name</label>
           <input type="text" id="appName" required placeholder="e.g. CRM System, Billing Bot, Blog" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white text-sm">
@@ -331,7 +332,7 @@
         </div>
 
         <!-- Zero-Knowledge Password Re-encryption Fields -->
-        <div class="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 rounded-lg space-y-2">
+        <div id="zkFieldsWrapper" class="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 rounded-lg space-y-2">
           <div class="text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
             <i class="fa-solid fa-shield-halved"></i>
             <span data-i18n="zkKeyDerivation">Zero-Knowledge Key Derivation</span>
@@ -350,14 +351,14 @@
           </div>
         </div>
 
-        <div class="p-2.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-lg text-xs text-rose-800 dark:text-rose-300">
+        <div id="zkWarningWrapper" class="p-2.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-lg text-xs text-rose-800 dark:text-rose-300">
           <i class="fa-solid fa-triangle-exclamation mr-1"></i>
           <span data-i18n="zkWarningCannotViewAgain">Notice: For maximum security, App Passwords and API Keys are never stored in plaintext and CANNOT be viewed again after creation. Make sure to copy them immediately.</span>
         </div>
 
         <div class="flex justify-end space-x-2 pt-2">
           <button type="button" onclick="closeModal('appModal')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm rounded-lg" data-i18n="cancel">Cancel</button>
-          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg" data-i18n="btnGenerateCredentials">Generate Credentials</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg"><span id="btnSaveAppText" data-i18n="btnGenerateCredentials">Generate Credentials</span></button>
         </div>
       </form>
     </div>
@@ -443,6 +444,8 @@
         cancel: "Cancel",
         saveUpstream: "Save Upstream",
         createAppTitle: "Create App Credential / API Key",
+        editAppTitle: "Edit App Credential",
+        btnUpdateApp: "Update Settings",
         labelAppName: "Application Name",
         labelTargetUpstream: "Target Upstream SMTP Server",
         labelSenderWhitelist: "Allowed Sender Whitelist (Optional)",
@@ -514,6 +517,8 @@
         cancel: "Huỷ bỏ",
         saveUpstream: "Lưu tài khoản",
         createAppTitle: "Tạo mật khẩu ứng dụng / API Key mới",
+        editAppTitle: "Chỉnh sửa App Credential",
+        btnUpdateApp: "Cập nhật thiết lập",
         labelAppName: "Tên ứng dụng",
         labelTargetUpstream: "Tài khoản SMTP gửi đi liên kết",
         labelSenderWhitelist: "Danh sách người gửi cho phép (Tuỳ chọn)",
@@ -585,10 +590,14 @@
         cancel: "キャンセル",
         saveUpstream: "保存",
         createAppTitle: "アプリ認証情報 / APIキー作成",
+        editAppTitle: "アプリ認証情報を編集",
+        btnUpdateApp: "設定を更新",
         labelAppName: "アプリケーション名",
         labelTargetUpstream: "対象SMTPアカウント",
         labelSenderWhitelist: "許可された差出人ホワイトリスト",
         descSenderWhitelist: "カンマ区切りで入力。空欄の場合は任意の送信者を許可します。",
+        labelFromName: "カスタム差出人名 (任意)",
+        labelSignature: "メール署名 (任意)",
         zkKeyDerivation: "ゼロ知識暗号化キー生成",
         zkKeyDerivationDesc: "認証情報を暗号化するために、元のSMTPパスワードまたは既存のアプリパスワードを入力してください:",
         fieldMasterPassword: "方法A: 元のSMTPマスターパスワード",
@@ -654,10 +663,14 @@
         cancel: "取消",
         saveUpstream: "保存账户",
         createAppTitle: "创建应用凭据与API密钥",
+        editAppTitle: "编辑应用凭据",
+        btnUpdateApp: "更新设置",
         labelAppName: "应用名称",
         labelTargetUpstream: "绑定的上游SMTP账户",
         labelSenderWhitelist: "发件人白名单 (选填)",
         descSenderWhitelist: "逗号分隔的邮箱或@域名。留空则允许任意发件人。",
+        labelFromName: "自定义发件人名称 (选填)",
+        labelSignature: "邮件签名 (选填)",
         zkKeyDerivation: "零知识密钥派生",
         zkKeyDerivationDesc: "为在不泄露主密码的前提下完成加密，请输入原始SMTP密码或已有任意有效应用密码:",
         fieldMasterPassword: "选项A: 输入原始SMTP主密码",
@@ -723,10 +736,14 @@
         cancel: "취소",
         saveUpstream: "저장",
         createAppTitle: "앱 자격 증명 및 API 키 생성",
+        editAppTitle: "앱 인증 정보 수정",
+        btnUpdateApp: "설정 업데이트",
         labelAppName: "애플리케이션 이름",
         labelTargetUpstream: "연결할 SMTP 계정",
         labelSenderWhitelist: "허용된 발신자 화이트리스트 (선택 사항)",
         descSenderWhitelist: "쉼표로 구분. 비워 두면 모든 발신자 주소가 허용됩니다.",
+        labelFromName: "사용자 지정 보낸 사람 이름 (선택 사항)",
+        labelSignature: "이메일 서명 (선택 사항)",
         zkKeyDerivation: "영지식 키 유도",
         zkKeyDerivationDesc: "자격 증명을 암호화하기 위해 원본 SMTP 비밀번호 또는 기존 앱 비밀번호를 입력해 주세요:",
         fieldMasterPassword: "옵션 A: 원본 SMTP 마스터 비밀번호",
@@ -792,10 +809,14 @@
         cancel: "Annuler",
         saveUpstream: "Enregistrer",
         createAppTitle: "Créer un identifiant d'application / Clé API",
+        editAppTitle: "Modifier les identifiants de l'application",
+        btnUpdateApp: "Mettre à jour",
         labelAppName: "Nom de l'application",
         labelTargetUpstream: "Serveur SMTP cible",
         labelSenderWhitelist: "Expéditeurs autorisés (Optionnel)",
         descSenderWhitelist: "E-mails ou @domaine séparés par des virgules. Laisser vide pour tout autoriser.",
+        labelFromName: "Nom d'expéditeur personnalisé (Optionnel)",
+        labelSignature: "Signature d'e-mail (Optionnel)",
         zkKeyDerivation: "Dérivation de clé Zéro Connaissance",
         zkKeyDerivationDesc: "Pour chiffrer les identifiants sans stocker le mot de passe maître sur le serveur, veuillez saisir le mot de passe maître OU un mot de passe d'application existant :",
         fieldMasterPassword: "Option A : Mot de passe maître SMTP",
@@ -861,10 +882,14 @@
         cancel: "Отмена",
         saveUpstream: "Сохранить",
         createAppTitle: "Создать пароль приложения / API-ключ",
+        editAppTitle: "Редактировать учетные данные приложения",
+        btnUpdateApp: "Обновить настройки",
         labelAppName: "Имя приложения",
         labelTargetUpstream: "Целевой SMTP-сервер",
         labelSenderWhitelist: "Белый список отправителей (опционально)",
         descSenderWhitelist: "Email через запятую или @домен. Оставьте пустым для разрешения любых адресов.",
+        labelFromName: "Имя отправителя (Опционально)",
+        labelSignature: "Подпись письма (Опционально)",
         zkKeyDerivation: "Zero-Knowledge генерация ключа",
         zkKeyDerivationDesc: "Чтобы зашифровать пароль без сохранения на сервере, введите мастер-пароль ИЛИ любой ранее созданный рабочий пароль приложения:",
         fieldMasterPassword: "Вариант А: Исходный мастер-пароль SMTP",
@@ -930,10 +955,14 @@
         cancel: "रद्द करें",
         saveUpstream: "खाता सहेजें",
         createAppTitle: "नया ऐप पासवर्ड / एपीआई कुंजी बनाएं",
+        editAppTitle: "ऐप क्रेडेंशियल संपादित करें",
+        btnUpdateApp: "सेटिंग्स अपडेट करें",
         labelAppName: "एप्लिकेशन नाम",
         labelTargetUpstream: "लक्षित एसएमटीपी सर्वर",
         labelSenderWhitelist: "अनुमत प्रेषक सूची (वैकल्पिक)",
         descSenderWhitelist: "अल्पविराम से अलग किए गए ईमेल या @domain। सभी प्रेषकों को अनुमति देने के लिए खाली छोड़ें।",
+        labelFromName: "कस्टम प्रेषक नाम (वैकल्पिक)",
+        labelSignature: "ईमेल हस्ताक्षर (वैकल्पिक)",
         zkKeyDerivation: "ज़ीरो-नॉलेज एन्क्रिप्शन",
         zkKeyDerivationDesc: "सर्वर पर मास्टर पासवर्ड स्टोर किए बिना क्रेडेंशियल्स एन्क्रिप्ट करने के लिए मूल पासवर्ड या मौजूदा ऐप पासवर्ड दर्ज करें:",
         fieldMasterPassword: "विकल्प A: मूल एसएमटीपी मास्टर पासवर्ड",
@@ -999,10 +1028,14 @@
         cancel: "ยกเลิก",
         saveUpstream: "บันทึกบัญชี",
         createAppTitle: "สร้างรหัสผ่านแอป / คีย์ API",
+        editAppTitle: "แก้ไขข้อมูลรับรองแอป",
+        btnUpdateApp: "อัปเดตการตั้งค่า",
         labelAppName: "ชื่อแอปพลิเคชัน",
         labelTargetUpstream: "บัญชี SMTP เป้าหมาย",
         labelSenderWhitelist: "ไวท์ลิสต์ผู้ส่งที่อนุญาต (ไม่บังคับ)",
         descSenderWhitelist: "คั่นด้วยเครื่องหมายจุลภาค เว้นว่างไว้หากต้องการอนุญาตผู้ส่งทั้งหมด",
+        labelFromName: "ชื่อผู้ส่งแบบกำหนดเอง (ไม่บังคับ)",
+        labelSignature: "ลายเซ็นอีเมล (ไม่บังคับ)",
         zkKeyDerivation: "การสร้างคีย์ Zero-Knowledge",
         zkKeyDerivationDesc: "เพื่อเข้ารหัสข้อมูลรับรองโดยไม่บันทึกรหัสผ่านหลักบนเซิร์ฟเวอร์ กรุณากรอกรหัสผ่านหลัก SMTP หรือรหัสผ่านแอปที่มีอยู่เดิม:",
         fieldMasterPassword: "วิธี A: รหัสผ่านหลัก SMTP",
@@ -1447,7 +1480,10 @@
             <button onclick="showIntegrationSnippet('${escapeHtml(a.name)}', '${escapeHtml(a.app_username)}')" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
               <i class="fa-solid fa-code mr-1"></i> Config Snippet
             </button>
-            <button onclick="deleteApp(${a.id})" class="text-xs bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/60 dark:hover:bg-rose-800 text-rose-700 dark:text-rose-200 p-1.5 rounded-lg"><i class="fa-solid fa-trash"></i></button>
+            <div class="space-x-1">
+              <button onclick="editApp(${a.id})" class="text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 p-1.5 rounded-lg" title="Edit"><i class="fa-solid fa-pen"></i></button>
+              <button onclick="deleteApp(${a.id})" class="text-xs bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/60 dark:hover:bg-rose-800 text-rose-700 dark:text-rose-200 p-1.5 rounded-lg" title="Delete"><i class="fa-solid fa-trash"></i></button>
+            </div>
           </div>
         `;
         list.appendChild(card);
@@ -1463,8 +1499,13 @@
         switchTab('upstreams');
         return;
       }
+      document.getElementById('appModalTitle').textContent = t('createAppTitle');
+      document.getElementById('btnSaveAppText').textContent = t('btnGenerateCredentials');
+      document.getElementById('appId').value = '';
+
       const select = document.getElementById('appUpstreamSelect');
       select.innerHTML = '';
+      select.disabled = false;
       upstreamsCache.forEach(u => {
         const opt = document.createElement('option');
         opt.value = u.id;
@@ -1477,34 +1518,98 @@
       document.getElementById('appAllowedFrom').value = '';
       document.getElementById('appMasterPassword').value = '';
       document.getElementById('appExistingPassword').value = '';
+
+      const zkFields = document.getElementById('zkFieldsWrapper');
+      if (zkFields) zkFields.style.display = 'block';
+      const zkWarn = document.getElementById('zkWarningWrapper');
+      if (zkWarn) zkWarn.style.display = 'block';
+
+      document.getElementById('appModal').classList.remove('hidden');
+    }
+
+    async function editApp(id) {
+      const a = appsCache.find(x => x.id === id);
+      if (!a) return;
+      if (!upstreamsCache || upstreamsCache.length === 0) {
+        await loadUpstreams();
+      }
+      document.getElementById('appModalTitle').textContent = t('editAppTitle');
+      document.getElementById('btnSaveAppText').textContent = t('btnUpdateApp');
+      document.getElementById('appId').value = a.id;
+
+      const select = document.getElementById('appUpstreamSelect');
+      select.innerHTML = '';
+      upstreamsCache.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = `${u.name} (${u.host}:${u.port})`;
+        if (u.id === a.upstream_account_id) opt.selected = true;
+        select.appendChild(opt);
+      });
+      select.disabled = true;
+
+      document.getElementById('appName').value = a.name || '';
+      document.getElementById('appFromName').value = a.from_name || '';
+      document.getElementById('appSignature').value = a.signature || '';
+      document.getElementById('appAllowedFrom').value = a.allowed_from || '';
+
+      const zkFields = document.getElementById('zkFieldsWrapper');
+      if (zkFields) zkFields.style.display = 'none';
+      const zkWarn = document.getElementById('zkWarningWrapper');
+      if (zkWarn) zkWarn.style.display = 'none';
+
       document.getElementById('appModal').classList.remove('hidden');
     }
 
     async function saveApp(e) {
       e.preventDefault();
-      const payload = {
-        name: document.getElementById('appName').value,
-        upstream_account_id: parseInt(document.getElementById('appUpstreamSelect').value),
-        from_name: document.getElementById('appFromName').value,
-        signature: document.getElementById('appSignature').value,
-        allowed_from: document.getElementById('appAllowedFrom').value,
-        master_smtp_password: document.getElementById('appMasterPassword').value,
-        existing_app_password: document.getElementById('appExistingPassword').value
-      };
-      const res = await authFetch('/api/admin/apps', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (res.ok) {
-        const createdCred = await res.json();
-        closeModal('appModal');
-        showNewCredModal(createdCred);
-        loadApps();
-        loadStats();
+      const id = document.getElementById('appId').value;
+      if (id) {
+        // Edit existing
+        const payload = {
+          name: document.getElementById('appName').value,
+          from_name: document.getElementById('appFromName').value,
+          signature: document.getElementById('appSignature').value,
+          allowed_from: document.getElementById('appAllowedFrom').value
+        };
+        const res = await authFetch(`/api/admin/apps/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          closeModal('appModal');
+          await loadApps();
+        } else {
+          const err = await res.json();
+          alert(err.error || 'Failed updating app credential');
+        }
       } else {
-        const err = await res.json();
-        alert(err.error || 'Failed creating app credential');
+        // Create new
+        const payload = {
+          name: document.getElementById('appName').value,
+          upstream_account_id: parseInt(document.getElementById('appUpstreamSelect').value),
+          from_name: document.getElementById('appFromName').value,
+          signature: document.getElementById('appSignature').value,
+          allowed_from: document.getElementById('appAllowedFrom').value,
+          master_smtp_password: document.getElementById('appMasterPassword').value,
+          existing_app_password: document.getElementById('appExistingPassword').value
+        };
+        const res = await authFetch('/api/admin/apps', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const createdCred = await res.json();
+          closeModal('appModal');
+          showNewCredModal(createdCred);
+          loadApps();
+          loadStats();
+        } else {
+          const err = await res.json();
+          alert(err.error || 'Failed creating app credential');
+        }
       }
     }
 
