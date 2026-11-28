@@ -351,6 +351,11 @@
           </div>
         </div>
 
+        <div class="flex items-center space-x-2 pt-1" id="appActiveWrapper">
+          <input type="checkbox" id="appActive" checked class="rounded bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-0">
+          <label for="appActive" class="text-xs text-slate-700 dark:text-slate-300 font-medium" data-i18n="appIsActive">App Credential is Active (Allow sending mail)</label>
+        </div>
+
         <!-- Zero-Knowledge Password Re-encryption Fields -->
         <div id="zkFieldsWrapper" class="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 rounded-lg space-y-2">
           <div class="text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
@@ -489,7 +494,16 @@
         credCreatedTitle: "App Credential Created Successfully!",
         credWarningCopyNow: "Please copy your App Password and API Key now. Due to Zero-Knowledge encryption, they will NEVER be shown again!",
         btnSavedAndClose: "I have safely saved these credentials",
-        btnCopyAll: "Copy All"
+        btnCopyAll: "Copy All",
+        appIsActive: "App Credential is Active (Allow sending mail)",
+        statusActive: "Active",
+        statusDisabled: "Locked / Disabled",
+        badgeAppLocked: "Temporarily Locked — All email dispatch requests will be rejected",
+        btnLockApp: "Temporarily lock this App Password",
+        btnUnlockApp: "Unlock / Activate this App Password",
+        tooltipClickToDisable: "Click to temporarily lock this App Password",
+        tooltipClickToEnable: "Click to unlock and activate this App Password",
+        btnUnlock: "Unlock"
       },
       vi: {
         zkBadge: "Bảo mật Không Lưu Mật Khẩu",
@@ -566,7 +580,16 @@
         credCreatedTitle: "Tạo mật khẩu ứng dụng thành công!",
         credWarningCopyNow: "Vui lòng sao chép Mật khẩu ứng dụng và API Key ngay bây giờ. Do cơ chế Zero-Knowledge, chúng sẽ KHÔNG BAO GIỜ hiển thị lại!",
         btnSavedAndClose: "Tôi đã lưu lại an toàn",
-        btnCopyAll: "Sao chép tất cả"
+        btnCopyAll: "Sao chép tất cả",
+        appIsActive: "Mật khẩu ứng dụng đang hoạt động (Cho phép gửi mail)",
+        statusActive: "Đang hoạt động",
+        statusDisabled: "Tạm khoá",
+        badgeAppLocked: "Đang tạm khoá — Mọi yêu cầu gửi mail sẽ bị từ chối",
+        btnLockApp: "Tạm khoá mật khẩu ứng dụng này",
+        btnUnlockApp: "Mở khoá / Kích hoạt lại mật khẩu ứng dụng",
+        tooltipClickToDisable: "Bấm để tạm khoá mật khẩu ứng dụng này",
+        tooltipClickToEnable: "Bấm để mở khoá và kích hoạt lại",
+        btnUnlock: "Mở khoá"
       },
       ja: {
         zkBadge: "ゼロ知識暗号化",
@@ -643,7 +666,16 @@
         credCreatedTitle: "アプリ認証情報を作成しました",
         credWarningCopyNow: "アプリパスワードとAPIキーを今すぐコピーしてください。再確認することはできません！",
         btnSavedAndClose: "安全に保存しました",
-        btnCopyAll: "すべてコピー"
+        btnCopyAll: "すべてコピー",
+        appIsActive: "アプリ認証情報を有効化 (メール送信を許可)",
+        statusActive: "有効",
+        statusDisabled: "一時ロック中",
+        badgeAppLocked: "一時ロック中 — すべてのメール送信リクエストは拒否されます",
+        btnLockApp: "このアプリパスワードを一時ロック",
+        btnUnlockApp: "このアプリパスワードのロックを解除",
+        tooltipClickToDisable: "クリックして一時ロック",
+        tooltipClickToEnable: "クリックしてロック解除",
+        btnUnlock: "ロック解除"
       },
       zh: {
         zkBadge: "零知识加密",
@@ -720,7 +752,16 @@
         credCreatedTitle: "应用凭据创建成功！",
         credWarningCopyNow: "请立即复制您的应用密码和API Key。由于零知识机制，它们将永远无法再次查看！",
         btnSavedAndClose: "我已妥善保存凭据",
-        btnCopyAll: "复制全部"
+        btnCopyAll: "复制全部",
+        appIsActive: "应用凭据已启用 (允许发送邮件)",
+        statusActive: "启用中",
+        statusDisabled: "已临时锁定",
+        badgeAppLocked: "已临时锁定 — 所有邮件发送请求将被拒绝",
+        btnLockApp: "临时锁定此应用密码",
+        btnUnlockApp: "解锁 / 重新启用此应用密码",
+        tooltipClickToDisable: "点击临时锁定此应用密码",
+        tooltipClickToEnable: "点击解锁并重新启用",
+        btnUnlock: "解锁"
       },
       ko: {
         zkBadge: "영지식 암호화",
@@ -797,7 +838,16 @@
         credCreatedTitle: "앱 자격 증명 생성 완료!",
         credWarningCopyNow: "앱 비밀번호와 API 키를 지금 복사하세요. 다시는 표시되지 않습니다!",
         btnSavedAndClose: "안전하게 저장했습니다",
-        btnCopyAll: "모두 복사"
+        btnCopyAll: "모두 복사",
+        appIsActive: "앱 자격 증명 활성화 (이메일 발송 허용)",
+        statusActive: "활성",
+        statusDisabled: "일시 잠김",
+        badgeAppLocked: "일시 잠금됨 — 모든 이메일 발송 요청이 거부됩니다",
+        btnLockApp: "이 앱 비밀번호 일시 잠금",
+        btnUnlockApp: "이 앱 비밀번호 잠금 해제 / 활성화",
+        tooltipClickToDisable: "클릭하여 일시 잠금",
+        tooltipClickToEnable: "클릭하여 잠금 해제",
+        btnUnlock: "잠금 해제"
       },
       fr: {
         zkBadge: "Zéro Connaissance",
@@ -874,7 +924,16 @@
         credCreatedTitle: "Identifiants d'application créés !",
         credWarningCopyNow: "Veuillez copier vos identifiants maintenant. En raison du chiffrement Zéro Connaissance, ils ne seront plus jamais affichés !",
         btnSavedAndClose: "J'ai bien sauvegardé ces identifiants",
-        btnCopyAll: "Tout copier"
+        btnCopyAll: "Tout copier",
+        appIsActive: "Identifiant actif (Autoriser l'envoi d'e-mails)",
+        statusActive: "Actif",
+        statusDisabled: "Verrouillé",
+        badgeAppLocked: "Verrouillé temporairement — Toutes les demandes d'envoi d'e-mails seront rejetées",
+        btnLockApp: "Verrouiller temporairement ce mot de passe",
+        btnUnlockApp: "Déverrouiller ce mot de passe",
+        tooltipClickToDisable: "Cliquer pour verrouiller temporairement",
+        tooltipClickToEnable: "Cliquer pour déverrouiller",
+        btnUnlock: "Déverrouiller"
       },
       ru: {
         zkBadge: "Zero-Knowledge",
@@ -951,7 +1010,16 @@
         credCreatedTitle: "Учетные данные приложения созданы!",
         credWarningCopyNow: "Скопируйте пароль приложения и API-ключ сейчас. Из-за Zero-Knowledge они больше никогда не будут показаны!",
         btnSavedAndClose: "Я сохранил данные",
-        btnCopyAll: "Копировать все"
+        btnCopyAll: "Копировать все",
+        appIsActive: "Учетные данные активны (Разрешить отправку почты)",
+        statusActive: "Активен",
+        statusDisabled: "Заблокирован",
+        badgeAppLocked: "Временно заблокирован — Все запросы на отправку будут отклонены",
+        btnLockApp: "Временно заблокировать пароль приложения",
+        btnUnlockApp: "Разблокировать пароль приложения",
+        tooltipClickToDisable: "Нажмите, чтобы временно заблокировать",
+        tooltipClickToEnable: "Нажмите, чтобы разблокировать",
+        btnUnlock: "Разблокировать"
       },
       hi: {
         zkBadge: "ज़ीरो-नॉलेज सुरक्षा",
@@ -1028,7 +1096,16 @@
         credCreatedTitle: "ऐप क्रेडेंशियल सफलतापूर्वक बनाया गया!",
         credWarningCopyNow: "कृपया अभी अपना ऐप पासवर्ड और एपीआई कुंजी कॉपी करें। ज़ीरो-नॉलेज एन्क्रिप्शन के कारण वे दोबारा नहीं दिखाए जाएंगे!",
         btnSavedAndClose: "मैंने क्रेडेंशियल सुरक्षित रूप से सहेज लिए हैं",
-        btnCopyAll: "सभी विवरण कॉपी करें"
+        btnCopyAll: "सभी विवरण कॉपी करें",
+        appIsActive: "ऐप क्रेडेंशियल सक्रिय है (ईमेल भेजने की अनुमति दें)",
+        statusActive: "सक्रिय",
+        statusDisabled: "अस्थायी लॉक",
+        badgeAppLocked: "अस्थायी रूप से लॉक — सभी ईमेल भेजने के अनुरोध अस्वीकार कर दिए जाएंगे",
+        btnLockApp: "इस ऐप पासवर्ड को अस्थायी रूप से लॉक करें",
+        btnUnlockApp: "इस ऐप पासवर्ड को अनलॉक करें",
+        tooltipClickToDisable: "अस्थायी रूप से लॉक करने के लिए क्लिक करें",
+        tooltipClickToEnable: "अनलॉक करने के लिए क्लिक करें",
+        btnUnlock: "अनलॉक करें"
       },
       th: {
         zkBadge: "ความปลอดภัยแบบ Zero-Knowledge",
@@ -1105,7 +1182,16 @@
         credCreatedTitle: "สร้างข้อมูลรับรองสำเร็จแล้ว!",
         credWarningCopyNow: "กรุณาคัดลอกรหัสผ่านแอปและคีย์ API ตอนนี้ เนื่องจากความปลอดภัย Zero-Knowledge ข้อมูลนี้จะไม่แสดงซ้ำอีกเด็ดขาด!",
         btnSavedAndClose: "ฉันได้บันทึกข้อมูลอย่างปลอดภัยแล้ว",
-        btnCopyAll: "คัดลอกข้อมูลทั้งหมด"
+        btnCopyAll: "คัดลอกข้อมูลทั้งหมด",
+        appIsActive: "เปิดใช้งานข้อมูลรับรองแอป (อนุญาตให้ส่งอีเมล)",
+        statusActive: "ใช้งานอยู่",
+        statusDisabled: "ล็อคชั่วคราว",
+        badgeAppLocked: "ล็อคชั่วคราว — คำขอส่งอีเมลทั้งหมดจะถูกปฏิเสธ",
+        btnLockApp: "ล็อครหัสผ่านแอปนี้ชั่วคราว",
+        btnUnlockApp: "ปลดล็อครหัสผ่านแอปนี้",
+        tooltipClickToDisable: "คลิกเพื่อล็อคชั่วคราว",
+        tooltipClickToEnable: "คลิกเพื่อปลดล็อค",
+        btnUnlock: "ปลดล็อค"
       }
     };
 
@@ -1506,19 +1592,40 @@
         return;
       }
       appsCache.forEach(a => {
+        const isLocked = !a.is_active;
         const card = document.createElement('div');
-        card.className = 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 shadow-sm flex flex-col justify-between';
+        card.className = 'border rounded-xl p-5 shadow-sm flex flex-col justify-between transition-all ' + (isLocked ? 'bg-slate-50/90 dark:bg-slate-800/60 border-rose-200 dark:border-rose-900/60 opacity-90' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700');
         card.innerHTML = `
           <div>
             <div class="flex justify-between items-start mb-2">
               <div>
-                <h3 class="font-bold text-slate-900 dark:text-white text-base">${escapeHtml(a.name)}</h3>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-bold text-slate-900 dark:text-white text-base">${escapeHtml(a.name)}</h3>
+                  ${isLocked ? `<span class="px-1.5 py-0.5 text-[10px] bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 font-bold rounded uppercase tracking-wide"><i class="fa-solid fa-lock mr-1"></i>${t('statusDisabled')}</span>` : ''}
+                </div>
                 <p class="text-xs text-indigo-600 dark:text-indigo-400 font-medium">Routes to: ${escapeHtml(a.upstream_account_name || 'Upstream #' + a.upstream_account_id)}</p>
               </div>
-              <button onclick="toggleAppActive(${a.id}, ${!a.is_active})" class="px-2 py-0.5 text-xs rounded-full ${a.is_active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400'}">
-                ${a.is_active ? 'Active' : 'Disabled'}
+              <button type="button" onclick="toggleAppActive(${a.id}, ${!a.is_active})" 
+                      class="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full transition shadow-xs cursor-pointer ${
+                        a.is_active 
+                          ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 dark:text-emerald-300 border border-emerald-300/80 dark:border-emerald-800' 
+                          : 'bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:hover:bg-rose-900 dark:text-rose-300 border border-rose-300/80 dark:border-rose-800'
+                      }" 
+                      title="${a.is_active ? t('tooltipClickToDisable') : t('tooltipClickToEnable')}">
+                <i class="fa-solid ${a.is_active ? 'fa-toggle-on text-emerald-600 dark:text-emerald-400 text-base' : 'fa-toggle-off text-rose-500 text-base'}"></i>
+                <span>${a.is_active ? t('statusActive') : t('statusDisabled')}</span>
               </button>
             </div>
+
+            ${isLocked ? `
+            <div class="bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-300 text-xs px-3 py-2 rounded-lg flex items-center justify-between mt-2.5">
+              <span class="flex items-center gap-1.5 font-medium">
+                <i class="fa-solid fa-lock text-rose-500"></i>
+                <span>${t('badgeAppLocked')}</span>
+              </span>
+              <button type="button" onclick="toggleAppActive(${a.id}, true)" class="text-[11px] font-bold underline hover:text-rose-900 dark:hover:text-rose-100 ml-2 cursor-pointer">${t('btnUnlock')}</button>
+            </div>
+            ` : ''}
 
             <!-- Inbound SMTP Details -->
             <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs space-y-2 mt-3">
@@ -1561,6 +1668,15 @@
               <i class="fa-solid fa-code mr-1"></i> Config Snippet
             </button>
             <div class="space-x-1">
+              <button onclick="toggleAppActive(${a.id}, ${!a.is_active})" 
+                      class="text-xs p-1.5 rounded-lg transition ${
+                        a.is_active 
+                          ? 'bg-slate-100 hover:bg-amber-100 dark:bg-slate-700 dark:hover:bg-amber-950 text-slate-600 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-400' 
+                          : 'bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300'
+                      }" 
+                      title="${a.is_active ? t('btnLockApp') : t('btnUnlockApp')}">
+                <i class="fa-solid ${a.is_active ? 'fa-lock' : 'fa-lock-open'}"></i>
+              </button>
               <button onclick="editApp(${a.id})" class="text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 p-1.5 rounded-lg" title="Edit"><i class="fa-solid fa-pen"></i></button>
               <button onclick="deleteApp(${a.id})" class="text-xs bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/60 dark:hover:bg-rose-800 text-rose-700 dark:text-rose-200 p-1.5 rounded-lg" title="Delete"><i class="fa-solid fa-trash"></i></button>
             </div>
@@ -1596,6 +1712,7 @@
       document.getElementById('appFromName').value = '';
       document.getElementById('appSignature').value = '';
       document.getElementById('appAllowedFrom').value = '';
+      document.getElementById('appActive').checked = true;
       document.getElementById('appMasterPassword').value = '';
       document.getElementById('appExistingPassword').value = '';
 
@@ -1632,6 +1749,7 @@
       document.getElementById('appFromName').value = a.from_name || '';
       document.getElementById('appSignature').value = a.signature || '';
       document.getElementById('appAllowedFrom').value = a.allowed_from || '';
+      document.getElementById('appActive').checked = a.is_active;
 
       const zkFields = document.getElementById('zkFieldsWrapper');
       if (zkFields) zkFields.style.display = 'none';
@@ -1650,7 +1768,8 @@
           name: document.getElementById('appName').value,
           from_name: document.getElementById('appFromName').value,
           signature: document.getElementById('appSignature').value,
-          allowed_from: document.getElementById('appAllowedFrom').value
+          allowed_from: document.getElementById('appAllowedFrom').value,
+          is_active: document.getElementById('appActive').checked
         };
         const res = await authFetch(`/api/admin/apps/${id}`, {
           method: 'PUT',
@@ -1815,7 +1934,13 @@ Authorization      : Bearer ${cred.api_key}
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_active: newStatus })
       });
-      if (res.ok) loadApps();
+      if (res.ok) {
+        await loadApps();
+        await loadStats();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Failed updating app status');
+      }
     }
 
     async function deleteApp(id) {
