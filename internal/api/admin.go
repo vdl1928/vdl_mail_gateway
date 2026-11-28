@@ -350,6 +350,8 @@ func (h *AdminHandler) HandleApps(w http.ResponseWriter, r *http.Request) {
 			APIKeyHash:               crypto.HashPassword(rawAPIKey),
 			EncryptedSMTPPasswordApp: encApp,
 			EncryptedSMTPPasswordAPI: encAPI,
+			FromName:                 req.FromName,
+			Signature:                req.Signature,
 			AllowedFrom:              req.AllowedFrom,
 			IsActive:                 true,
 		}

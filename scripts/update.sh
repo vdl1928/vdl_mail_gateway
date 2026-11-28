@@ -43,6 +43,11 @@ mkdir -p "${APP_DIR}/bin"
 CGO_ENABLED=0 go build -ldflags "-s -w" -o "${APP_DIR}/bin/vdl_mail_gateway" ./cmd/server
 echo -e "${GREEN}Build complete.${NC}"
 
+# Ensure firewall ports are open
+ufw allow 587/tcp comment "VDL Gateway SMTP 587" 2>/dev/null || true
+ufw allow 465/tcp comment "VDL Gateway SMTPS 465" 2>/dev/null || true
+ufw allow 2525/tcp comment "VDL Gateway SMTP 2525" 2>/dev/null || true
+
 echo -e "\n${YELLOW}[4/4] Restarting systemd service (${SERVICE_NAME})...${NC}"
 systemctl restart "${SERVICE_NAME}"
 

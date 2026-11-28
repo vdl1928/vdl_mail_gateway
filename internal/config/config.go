@@ -11,6 +11,7 @@ type Config struct {
 	Host                  string
 	HTTPPort              int
 	SMTPPort              int
+	SMTPAltPort           int
 	SMTPTLSPort           int
 	SMTPDomain            string
 	TLSCertFile           string
@@ -29,7 +30,8 @@ func Load() *Config {
 	cfg := &Config{
 		Host:                  getEnv("HOST", "0.0.0.0"),
 		HTTPPort:              getEnvAsInt("HTTP_PORT", 8080),
-		SMTPPort:              getEnvAsInt("SMTP_PORT", 2525),
+		SMTPPort:              getEnvAsInt("SMTP_PORT", 587),
+		SMTPAltPort:           getEnvAsInt("SMTP_ALT_PORT", 2525),
 		SMTPTLSPort:           getEnvAsInt("SMTP_TLS_PORT", 465),
 		SMTPDomain:            getEnv("SMTP_DOMAIN", "localhost"),
 		TLSCertFile:           getEnv("TLS_CERT_FILE", "certs/fullchain.pem"),

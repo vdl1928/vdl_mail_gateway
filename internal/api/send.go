@@ -102,7 +102,22 @@ func (h *SendHandler) HandleSend(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Field 'from' is required when no default is set"})
 		return
 	}
+
+	// Enforce From Name from App Credential if configured
+	if cred.FromName != "" {
+		sender = fmt.Sprintf("\"%s\" <%s>", cred.FromName, strings.Trim(sender, "<> "))
+	}
 	req.From = sender
+
+	// Append Signature from App Credential if configured
+	if cred.Signature != "" {
+		if req.Text != "" {
+			req.Text = req.Text + "\n\n-- \n" + cred.Signature
+		}
+		if req.HTML != "" {
+			req.HTML = req.HTML + "<br><br><div class=\"vdl-signature\">-- <br>" + strings.ReplaceAll(cred.Signature, "\n", "<br>") + "</div>"
+		}
+	}
 
 	// Allowed from check
 	if cred.AllowedFrom != "" {

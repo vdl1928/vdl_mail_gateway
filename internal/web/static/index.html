@@ -319,6 +319,17 @@
           <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="descSenderWhitelist">Comma-separated emails or @domain. Leave blank to allow any sender.</p>
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="labelFromName">Custom From Name (Optional)</label>
+            <input type="text" id="appFromName" placeholder="e.g. Contabo Backup System" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1" data-i18n="labelSignature">Email Signature (Optional)</label>
+            <textarea id="appSignature" rows="2" placeholder="Appended to the end of emails" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-slate-900 dark:text-white text-xs"></textarea>
+          </div>
+        </div>
+
         <!-- Zero-Knowledge Password Re-encryption Fields -->
         <div class="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 rounded-lg space-y-2">
           <div class="text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
@@ -436,6 +447,8 @@
         labelTargetUpstream: "Target Upstream SMTP Server",
         labelSenderWhitelist: "Allowed Sender Whitelist (Optional)",
         descSenderWhitelist: "Comma-separated emails or @domain. Leave blank to allow any sender.",
+        labelFromName: "Custom From Name (Optional)",
+        labelSignature: "Email Signature (Optional)",
         zkKeyDerivation: "Zero-Knowledge Key Derivation",
         zkKeyDerivationDesc: "To generate and encrypt credentials without storing the master password on the server, please enter either the original SMTP Password OR any previously generated App Password:",
         fieldMasterPassword: "Option A: Master SMTP Password",
@@ -505,6 +518,8 @@
         labelTargetUpstream: "Tài khoản SMTP gửi đi liên kết",
         labelSenderWhitelist: "Danh sách người gửi cho phép (Tuỳ chọn)",
         descSenderWhitelist: "Phân cách bằng dấu phẩy các email hoặc @domain. Để trống nếu cho phép gửi từ mọi địa chỉ.",
+        labelFromName: "Tên người gửi tuỳ chỉnh (Tuỳ chọn)",
+        labelSignature: "Chữ ký email (Tuỳ chọn)",
         zkKeyDerivation: "Mã hoá Zero-Knowledge",
         zkKeyDerivationDesc: "Để mã hoá và bảo vệ mật khẩu gốc mà không lưu lên máy chủ, vui lòng nhập Mật khẩu SMTP gốc HOẶC một Mật khẩu ứng dụng đã tạo trước đó:",
         fieldMasterPassword: "Cách 1: Nhập mật khẩu SMTP gốc",
@@ -1396,7 +1411,7 @@
             <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-xs space-y-2 mt-3">
               <div class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider flex items-center justify-between">
                 <span>Inbound SMTP Login</span>
-                <span class="text-slate-400">Port 2525 / 465</span>
+                <span class="text-slate-400">Port 587 / 465 / 2525</span>
               </div>
               <div>
                 <span class="text-slate-400 dark:text-slate-500">Username:</span>
@@ -1421,6 +1436,8 @@
             </div>
 
             <div class="text-xs text-slate-500 dark:text-slate-400 mt-3 space-y-1">
+              ${a.from_name ? `<div><span class="text-slate-400">From Name:</span> <strong class="text-slate-700 dark:text-slate-300">${escapeHtml(a.from_name)}</strong></div>` : ''}
+              ${a.signature ? `<div><span class="text-slate-400">Signature:</span> <span class="italic text-slate-500 truncate inline-block max-w-[200px] align-bottom">${escapeHtml(a.signature)}</span></div>` : ''}
               ${a.allowed_from ? `<div><span class="text-slate-400">Sender Filter:</span> <code class="text-slate-700 dark:text-slate-300">${escapeHtml(a.allowed_from)}</code></div>` : ''}
               <div><span class="text-slate-400">Last Used:</span> ${a.last_used_at ? new Date(a.last_used_at).toLocaleString() : 'Never'}</div>
             </div>
@@ -1455,6 +1472,8 @@
         select.appendChild(opt);
       });
       document.getElementById('appName').value = '';
+      document.getElementById('appFromName').value = '';
+      document.getElementById('appSignature').value = '';
       document.getElementById('appAllowedFrom').value = '';
       document.getElementById('appMasterPassword').value = '';
       document.getElementById('appExistingPassword').value = '';
@@ -1466,6 +1485,8 @@
       const payload = {
         name: document.getElementById('appName').value,
         upstream_account_id: parseInt(document.getElementById('appUpstreamSelect').value),
+        from_name: document.getElementById('appFromName').value,
+        signature: document.getElementById('appSignature').value,
         allowed_from: document.getElementById('appAllowedFrom').value,
         master_smtp_password: document.getElementById('appMasterPassword').value,
         existing_app_password: document.getElementById('appExistingPassword').value
@@ -1542,7 +1563,7 @@
             <div class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase mb-1">Standard Inbound SMTP Settings</div>
             <pre class="bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3 rounded-lg text-xs text-slate-800 dark:text-slate-200 select-all overflow-x-auto font-mono">
 SMTP Server: ${host}
-SMTP Port: 2525 (Plain / STARTTLS) or 465 (Direct SSL/TLS)
+SMTP Port: 587 (Standard STARTTLS / Plain) or 465 (Direct SSL/TLS) or 2525
 Username: ${username}
 Password: (Your saved App Password)
 Authentication: Required (PLAIN or LOGIN)</pre>

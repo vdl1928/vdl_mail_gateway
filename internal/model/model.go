@@ -32,6 +32,8 @@ type AppCredential struct {
 	APIKeyHash               string     `json:"-"`                                    // SHA-256 hash
 	EncryptedSMTPPasswordApp string     `json:"encrypted_smtp_password_app,omitempty"` // AES-256-GCM encrypted using AppPassword
 	EncryptedSMTPPasswordAPI string     `json:"encrypted_smtp_password_api,omitempty"` // AES-256-GCM encrypted using APIKey
+	FromName                 string     `json:"from_name"`                            // Optional custom display name (From: "Name" <email>)
+	Signature                string     `json:"signature"`                            // Optional signature appended to email body
 	AllowedFrom              string     `json:"allowed_from"`                         // optional whitelist
 	IsActive                 bool       `json:"is_active"`
 	CreatedAt                time.Time  `json:"created_at"`
@@ -43,6 +45,8 @@ type CreateAppCredentialRequest struct {
 	UpstreamAccountID   int64  `json:"upstream_account_id"`
 	Name                string `json:"name"`
 	AppUsername         string `json:"app_username"`
+	FromName            string `json:"from_name"`
+	Signature           string `json:"signature"`
 	AllowedFrom         string `json:"allowed_from"`
 	MasterSMTPPassword  string `json:"master_smtp_password"`  // Field A: Master SMTP password
 	ExistingAppPassword string `json:"existing_app_password"` // Field B: Existing App password

@@ -58,6 +58,8 @@ func InitDB(dbPath string) (*DB, error) {
 		api_key_hash TEXT NOT NULL DEFAULT '',
 		encrypted_smtp_password_app TEXT NOT NULL DEFAULT '',
 		encrypted_smtp_password_api TEXT NOT NULL DEFAULT '',
+		from_name TEXT NOT NULL DEFAULT '',
+		signature TEXT NOT NULL DEFAULT '',
 		allowed_from TEXT NOT NULL DEFAULT '',
 		is_active INTEGER NOT NULL DEFAULT 1,
 		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -100,6 +102,8 @@ func InitDB(dbPath string) (*DB, error) {
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN api_key_hash TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN encrypted_smtp_password_app TEXT NOT NULL DEFAULT ''")
 	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN encrypted_smtp_password_api TEXT NOT NULL DEFAULT ''")
+	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN from_name TEXT NOT NULL DEFAULT ''")
+	safeAlter(db, "ALTER TABLE app_credentials ADD COLUMN signature TEXT NOT NULL DEFAULT ''")
 	// Cleanse any existing plain passwords from database in Zero-Knowledge mode
 	safeAlter(db, "UPDATE app_credentials SET app_password = '', api_key = '' WHERE encrypted_smtp_password_app != ''")
 
@@ -204,7 +208,7 @@ func (s *DB) DeleteUpstreamAccount(id int64) error {
 
 func (s *DB) GetAppCredentials() ([]*model.AppCredential, error) {
 	rows, err := s.db.Query(`
-		SELECT c.id, c.upstream_account_id, COALESCE(u.name, '') as upstream_name, c.name, c.app_username, c.app_password, c.app_password_hash, c.api_key, c.api_key_hash, c.encrypted_smtp_password_app, c.encrypted_smtp_password_api, c.allowed_from, c.is_active, c.created_at, c.last_used_at
+		SELECT c.id, c.upstream_account_id, COALESCE(u.name, '') as upstream_name, c.name, c.app_username, c.app_password, c.app_password_hash, c.api_key, c.api_key_hash, c.encrypted_smtp_password_app, c.encrypted_smtp_password_api, c.from_name, c.signature, c.allowed_from, c.is_active, c.created_at, c.last_used_at
 		FROM app_credentials c
 		LEFT JOIN upstream_accounts u ON c.upstream_account_id = u.id
 		ORDER BY c.id DESC`)
@@ -218,7 +222,7 @@ func (s *DB) GetAppCredentials() ([]*model.AppCredential, error) {
 		var c model.AppCredential
 		var isActiveInt int
 		var lastUsed sql.NullTime
-		if err := rows.Scan(&c.ID, &c.UpstreamAccountID, &c.UpstreamAccountName, &c.Name, &c.AppUsername, &c.AppPassword, &c.AppPasswordHash, &c.APIKey, &c.APIKeyHash, &c.EncryptedSMTPPasswordApp, &c.EncryptedSMTPPasswordAPI, &c.AllowedFrom, &isActiveInt, &c.CreatedAt, &lastUsed); err != nil {
+		if err := rows.Scan(&c.ID, &c.UpstreamAccountID, &c.UpstreamAccountName, &c.Name, &c.AppUsername, &c.AppPassword, &c.AppPasswordHash, &c.APIKey, &c.APIKeyHash, &c.EncryptedSMTPPasswordApp, &c.EncryptedSMTPPasswordAPI, &c.FromName, &c.Signature, &c.AllowedFrom, &isActiveInt, &c.CreatedAt, &lastUsed); err != nil {
 			return make([]*model.AppCredential, 0), err
 		}
 		c.IsActive = (isActiveInt == 1)
@@ -235,11 +239,11 @@ func (s *DB) GetAppCredentialByID(id int64) (*model.AppCredential, error) {
 	var isActiveInt int
 	var lastUsed sql.NullTime
 	err := s.db.QueryRow(`
-		SELECT c.id, c.upstream_account_id, COALESCE(u.name, '') as upstream_name, c.name, c.app_username, c.app_password, c.app_password_hash, c.api_key, c.api_key_hash, c.encrypted_smtp_password_app, c.encrypted_smtp_password_api, c.allowed_from, c.is_active, c.created_at, c.last_used_at
+		SELECT c.id, c.upstream_account_id, COALESCE(u.name, '') as upstream_name, c.name, c.app_username, c.app_password, c.app_password_hash, c.api_key, c.api_key_hash, c.encrypted_smtp_password_app, c.encrypted_smtp_password_api, c.from_name, c.signature, c.allowed_from, c.is_active, c.created_at, c.last_used_at
 		FROM app_credentials c
 		LEFT JOIN upstream_accounts u ON c.upstream_account_id = u.id
 		WHERE c.id = ?`, id).
-		Scan(&c.ID, &c.UpstreamAccountID, &c.UpstreamAccountName, &c.Name, &c.AppUsername, &c.AppPassword, &c.AppPasswordHash, &c.APIKey, &c.APIKeyHash, &c.EncryptedSMTPPasswordApp, &c.EncryptedSMTPPasswordAPI, &c.AllowedFrom, &isActiveInt, &c.CreatedAt, &lastUsed)
+		Scan(&c.ID, &c.UpstreamAccountID, &c.UpstreamAccountName, &c.Name, &c.AppUsername, &c.AppPassword, &c.AppPasswordHash, &c.APIKey, &c.APIKeyHash, &c.EncryptedSMTPPasswordApp, &c.EncryptedSMTPPasswordAPI, &c.FromName, &c.Signature, &c.AllowedFrom, &isActiveInt, &c.CreatedAt, &lastUsed)
 	if err != nil {
 		return nil, err
 	}
@@ -255,11 +259,11 @@ func (s *DB) GetAppCredentialByUsername(username string) (*model.AppCredential, 
 	var isActiveInt int
 	var lastUsed sql.NullTime
 	err := s.db.QueryRow(`
-		SELECT c.id, c.upstream_account_id, COALESCE(u.name, '') as upstream_name, c.name, c.app_username, c.app_password, c.app_password_hash, c.api_key, c.api_key_hash, c.encrypted_smtp_password_app, c.encrypted_smtp_password_api, c.allowed_from, c.is_active, c.created_at, c.last_used_at
+		SELECT c.id, c.upstream_account_id, COALESCE(u.name, '') as upstream_name, c.name, c.app_username, c.app_password, c.app_password_hash, c.api_key, c.api_key_hash, c.encrypted_smtp_password_app, c.encrypted_smtp_password_api, c.from_name, c.signature, c.allowed_from, c.is_active, c.created_at, c.last_used_at
 		FROM app_credentials c
 		LEFT JOIN upstream_accounts u ON c.upstream_account_id = u.id
 		WHERE c.app_username = ?`, username).
-		Scan(&c.ID, &c.UpstreamAccountID, &c.UpstreamAccountName, &c.Name, &c.AppUsername, &c.AppPassword, &c.AppPasswordHash, &c.APIKey, &c.APIKeyHash, &c.EncryptedSMTPPasswordApp, &c.EncryptedSMTPPasswordAPI, &c.AllowedFrom, &isActiveInt, &c.CreatedAt, &lastUsed)
+		Scan(&c.ID, &c.UpstreamAccountID, &c.UpstreamAccountName, &c.Name, &c.AppUsername, &c.AppPassword, &c.AppPasswordHash, &c.APIKey, &c.APIKeyHash, &c.EncryptedSMTPPasswordApp, &c.EncryptedSMTPPasswordAPI, &c.FromName, &c.Signature, &c.AllowedFrom, &isActiveInt, &c.CreatedAt, &lastUsed)
 	if err != nil {
 		return nil, err
 	}
@@ -276,11 +280,11 @@ func (s *DB) GetAppCredentialByAPIKey(apiKey string) (*model.AppCredential, erro
 	var isActiveInt int
 	var lastUsed sql.NullTime
 	err := s.db.QueryRow(`
-		SELECT c.id, c.upstream_account_id, COALESCE(u.name, '') as upstream_name, c.name, c.app_username, c.app_password, c.app_password_hash, c.api_key, c.api_key_hash, c.encrypted_smtp_password_app, c.encrypted_smtp_password_api, c.allowed_from, c.is_active, c.created_at, c.last_used_at
+		SELECT c.id, c.upstream_account_id, COALESCE(u.name, '') as upstream_name, c.name, c.app_username, c.app_password, c.app_password_hash, c.api_key, c.api_key_hash, c.encrypted_smtp_password_app, c.encrypted_smtp_password_api, c.from_name, c.signature, c.allowed_from, c.is_active, c.created_at, c.last_used_at
 		FROM app_credentials c
 		LEFT JOIN upstream_accounts u ON c.upstream_account_id = u.id
 		WHERE c.api_key_hash = ? OR c.api_key = ?`, keyHash, apiKey).
-		Scan(&c.ID, &c.UpstreamAccountID, &c.UpstreamAccountName, &c.Name, &c.AppUsername, &c.AppPassword, &c.AppPasswordHash, &c.APIKey, &c.APIKeyHash, &c.EncryptedSMTPPasswordApp, &c.EncryptedSMTPPasswordAPI, &c.AllowedFrom, &isActiveInt, &c.CreatedAt, &lastUsed)
+		Scan(&c.ID, &c.UpstreamAccountID, &c.UpstreamAccountName, &c.Name, &c.AppUsername, &c.AppPassword, &c.AppPasswordHash, &c.APIKey, &c.APIKeyHash, &c.EncryptedSMTPPasswordApp, &c.EncryptedSMTPPasswordAPI, &c.FromName, &c.Signature, &c.AllowedFrom, &isActiveInt, &c.CreatedAt, &lastUsed)
 	if err != nil {
 		return nil, err
 	}
@@ -307,9 +311,9 @@ func (s *DB) CreateAppCredential(c *model.AppCredential) error {
 	}
 
 	res, err := s.db.Exec(`
-		INSERT INTO app_credentials (upstream_account_id, name, app_username, app_password, app_password_hash, api_key, api_key_hash, encrypted_smtp_password_app, encrypted_smtp_password_api, allowed_from, is_active, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.UpstreamAccountID, c.Name, c.AppUsername, storedPassword, c.AppPasswordHash, storedAPIKey, c.APIKeyHash, c.EncryptedSMTPPasswordApp, c.EncryptedSMTPPasswordAPI, c.AllowedFrom, isActiveInt, now)
+		INSERT INTO app_credentials (upstream_account_id, name, app_username, app_password, app_password_hash, api_key, api_key_hash, encrypted_smtp_password_app, encrypted_smtp_password_api, from_name, signature, allowed_from, is_active, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		c.UpstreamAccountID, c.Name, c.AppUsername, storedPassword, c.AppPasswordHash, storedAPIKey, c.APIKeyHash, c.EncryptedSMTPPasswordApp, c.EncryptedSMTPPasswordAPI, c.FromName, c.Signature, c.AllowedFrom, isActiveInt, now)
 	if err != nil {
 		return err
 	}
@@ -325,9 +329,9 @@ func (s *DB) UpdateAppCredential(c *model.AppCredential) error {
 	}
 	_, err := s.db.Exec(`
 		UPDATE app_credentials
-		SET upstream_account_id = ?, name = ?, allowed_from = ?, is_active = ?
+		SET upstream_account_id = ?, name = ?, from_name = ?, signature = ?, allowed_from = ?, is_active = ?
 		WHERE id = ?`,
-		c.UpstreamAccountID, c.Name, c.AllowedFrom, isActiveInt, c.ID)
+		c.UpstreamAccountID, c.Name, c.FromName, c.Signature, c.AllowedFrom, isActiveInt, c.ID)
 	return err
 }
 

@@ -218,10 +218,10 @@ do_install() {
 
     if [[ -z "$SMTP_PORT" ]]; then
         if [[ "$IS_TTY" == "true" ]]; then
-            read -p "Enter Inbound SMTP Port (Plain/STARTTLS) [default: 2525]: " INPUT_SMTP_PORT
-            SMTP_PORT=${INPUT_SMTP_PORT:-2525}
+            read -p "Enter Inbound SMTP Port (STARTTLS / Plain) [default: 587]: " INPUT_SMTP_PORT
+            SMTP_PORT=${INPUT_SMTP_PORT:-587}
         else
-            SMTP_PORT=2525
+            SMTP_PORT=587
         fi
     fi
 
@@ -375,16 +375,19 @@ EOF
 
     # Configure Firewall
     echo -e "\n${BLUE}[6/7] Configuring UFW Firewall...${NC}"
-    if ufw status | grep -q "Status: active"; then
-        echo -e "${YELLOW}UFW is active. Opening ports ${SMTP_PORT}, ${SMTP_TLS_PORT}...${NC}"
-        ufw allow "${SMTP_PORT}/tcp" comment "VDL Gateway SMTP Inbound" || true
-        ufw allow "${SMTP_TLS_PORT}/tcp" comment "VDL Gateway SMTP TLS" || true
-        if [[ "$NGINX_CONFIGURED" != "true" ]]; then
-            ufw allow "${HTTP_PORT}/tcp" comment "VDL Gateway HTTP" || true
-        fi
-    else
-        echo -e "${YELLOW}UFW is inactive or not enabled. Skipping port opening.${NC}"
+    ufw allow 587/tcp comment "VDL Gateway SMTP 587 (Submission)" 2>/dev/null || true
+    ufw allow 465/tcp comment "VDL Gateway SMTPS 465 (SSL/TLS)" 2>/dev/null || true
+    ufw allow 2525/tcp comment "VDL Gateway SMTP 2525 (Alternative)" 2>/dev/null || true
+    if [[ -n "$SMTP_PORT" && "$SMTP_PORT" != "587" && "$SMTP_PORT" != "465" && "$SMTP_PORT" != "2525" ]]; then
+        ufw allow "${SMTP_PORT}/tcp" comment "VDL Gateway Custom SMTP" 2>/dev/null || true
     fi
+    if [[ "$NGINX_CONFIGURED" != "true" ]]; then
+        ufw allow "${HTTP_PORT}/tcp" comment "VDL Gateway HTTP" 2>/dev/null || true
+    else
+        ufw allow 80/tcp comment "Nginx HTTP" 2>/dev/null || true
+        ufw allow 443/tcp comment "Nginx HTTPS" 2>/dev/null || true
+    fi
+    echo -e "${GREEN}Firewall rules configured for ports 587, 465, 2525.${NC}"
 
     # Create systemd service
     echo -e "\n${BLUE}[7/7] Registering systemd service (${SERVICE_NAME})...${NC}"

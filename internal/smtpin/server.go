@@ -2,11 +2,16 @@ package smtpin
 
 import (
 	"bytes"
+	"crypto/rand"
+	"crypto/rsa"
 	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"errors"
 	"fmt"
 	"io"
 	"log"
+	"math/big"
 	"net"
 	"net/mail"
 	"strings"
@@ -184,12 +189,17 @@ func (s *Session) Data(r io.Reader) error {
 
 	// Read email data
 	var buf bytes.Buffer
-	size, err := io.Copy(&buf, r)
+	_, err := io.Copy(&buf, r)
 	if err != nil {
 		return err
 	}
 
 	rawBytes := buf.Bytes()
+
+	// Apply From Name and Signature from App Credential if configured
+	if s.appCredential != nil && (s.appCredential.FromName != "" || s.appCredential.Signature != "") {
+		rawBytes = ApplyFromNameAndSignature(rawBytes, s.appCredential.FromName, s.appCredential.Signature)
+	}
 
 	// Parse subject & message-id from headers
 	subject := "(No Subject)"
@@ -228,7 +238,7 @@ func (s *Session) Data(r io.Reader) error {
 		ErrorMessage:        errMsg,
 		UpstreamResponse:    upstreamResp,
 		MessageID:           messageID,
-		SizeBytes:           size,
+		SizeBytes:           int64(len(rawBytes)),
 		CreatedAt:           time.Now(),
 	}
 
@@ -253,7 +263,43 @@ func (s *Session) Logout() error {
 	return nil
 }
 
-// StartSMTPServers starts the SMTP server listeners (Plain/STARTTLS on smtpPort and SSL/TLS on tlsPort)
+func generateSelfSignedCert(domain string) (*tls.Certificate, error) {
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		return nil, err
+	}
+
+	notBefore := time.Now()
+	notAfter := notBefore.Add(365 * 24 * time.Hour)
+	serialNumber, _ := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
+
+	template := x509.Certificate{
+		SerialNumber: serialNumber,
+		Subject: pkix.Name{
+			Organization: []string{"VDL Email Gateway"},
+			CommonName:   domain,
+		},
+		NotBefore:             notBefore,
+		NotAfter:              notAfter,
+		KeyUsage:              x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+		DNSNames:              []string{domain, "localhost"},
+	}
+
+	derBytes, err := x509.CreateCertificate(rand.Reader, &template, &template, &priv.PublicKey, priv)
+	if err != nil {
+		return nil, err
+	}
+
+	cert := tls.Certificate{
+		Certificate: [][]byte{derBytes},
+		PrivateKey:  priv,
+	}
+	return &cert, nil
+}
+
+// StartSMTPServers starts the SMTP server listeners (Port 587 Submission, Port 465 Implicit TLS, and Port 2525 fallback)
 func StartSMTPServers(db *storage.DB, cfg *config.Config) error {
 	backend := NewBackend(db, cfg)
 
@@ -264,59 +310,83 @@ func StartSMTPServers(db *storage.DB, cfg *config.Config) error {
 			tlsCert = &cert
 			log.Printf("[SMTP] Loaded TLS certificate from %s", cfg.TLSCertFile)
 		} else {
-			log.Printf("[SMTP] Warning: Could not load TLS certificate (%v). Operating without TLS.", err)
+			log.Printf("[SMTP] Warning: Could not load configured TLS certificate (%v). Generating self-signed TLS fallback...", err)
 		}
 	}
 
-	// 1. Inbound SMTP on Port 2525 / 587 (Plain + STARTTLS)
-	s := smtp.NewServer(backend)
-	s.Addr = fmt.Sprintf("%s:%d", cfg.Host, cfg.SMTPPort)
-	s.Domain = cfg.SMTPDomain
-	s.ReadTimeout = 30 * time.Second
-	s.WriteTimeout = 30 * time.Second
-	s.MaxMessageBytes = 25 * 1024 * 1024 // 25 MB max email size
-	s.MaxRecipients = 50
-	s.AllowInsecureAuth = cfg.SMTPAllowInsecureAuth
+	// Always guarantee a valid TLS certificate so STARTTLS and Port 465 NEVER fail or hang
+	if tlsCert == nil {
+		cert, err := generateSelfSignedCert(cfg.SMTPDomain)
+		if err == nil {
+			tlsCert = cert
+			log.Printf("[SMTP] Generated in-memory self-signed TLS certificate for domain '%s'", cfg.SMTPDomain)
+		} else {
+			log.Printf("[SMTP] Error: Failed generating self-signed TLS certificate: %v", err)
+		}
+	}
 
+	var tlsConfig *tls.Config
 	if tlsCert != nil {
-		s.TLSConfig = &tls.Config{
+		tlsConfig = &tls.Config{
 			Certificates: []tls.Certificate{*tlsCert},
 			ServerName:   cfg.SMTPDomain,
 		}
 	}
 
+	// 1. Inbound SMTP on Primary Submission Port (Default: 587 - Standard STARTTLS & Plain RFC 6409)
+	s587 := smtp.NewServer(backend)
+	s587.Addr = fmt.Sprintf("%s:%d", cfg.Host, cfg.SMTPPort)
+	s587.Domain = cfg.SMTPDomain
+	s587.ReadTimeout = 30 * time.Second
+	s587.WriteTimeout = 30 * time.Second
+	s587.MaxMessageBytes = 25 * 1024 * 1024
+	s587.MaxRecipients = 50
+	s587.AllowInsecureAuth = cfg.SMTPAllowInsecureAuth
+	s587.TLSConfig = tlsConfig
+
 	go func() {
-		log.Printf("[SMTP] Inbound SMTP server listening on %s (STARTTLS/Plain)", s.Addr)
-		if err := s.ListenAndServe(); err != nil && !errors.Is(err, net.ErrClosed) {
-			log.Fatalf("[SMTP] Plain/STARTTLS server failed: %v", err)
+		log.Printf("[SMTP] Inbound Submission SMTP server listening on %s (Port %d STARTTLS / Plain)", s587.Addr, cfg.SMTPPort)
+		if err := s587.ListenAndServe(); err != nil && !errors.Is(err, net.ErrClosed) {
+			log.Printf("[SMTP] Submission server (Port %d) error: %v", cfg.SMTPPort, err)
 		}
 	}()
 
-	// 2. Inbound SMTP on Port 465 (Implicit TLS) if TLS certificate is available
-	if tlsCert != nil && cfg.SMTPTLSPort > 0 {
-		tlsConfig := &tls.Config{
-			Certificates: []tls.Certificate{*tlsCert},
-			ServerName:   cfg.SMTPDomain,
-		}
+	// 2. Inbound SMTP on Port 465 (Standard Implicit SSL/TLS - RFC 8314)
+	if cfg.SMTPTLSPort > 0 && tlsConfig != nil {
+		s465 := smtp.NewServer(backend)
+		s465.Addr = fmt.Sprintf("%s:%d", cfg.Host, cfg.SMTPTLSPort)
+		s465.Domain = cfg.SMTPDomain
+		s465.ReadTimeout = 30 * time.Second
+		s465.WriteTimeout = 30 * time.Second
+		s465.MaxMessageBytes = 25 * 1024 * 1024
+		s465.AllowInsecureAuth = true // Safe because the entire underlying transport is direct SSL/TLS
+		s465.TLSConfig = tlsConfig
 
-		tlsListener, err := tls.Listen("tcp", fmt.Sprintf("%s:%d", cfg.Host, cfg.SMTPTLSPort), tlsConfig)
-		if err != nil {
-			log.Printf("[SMTP] Failed to bind Implicit TLS listener on port %d: %v", cfg.SMTPTLSPort, err)
-		} else {
-			sTLS := smtp.NewServer(backend)
-			sTLS.Domain = cfg.SMTPDomain
-			sTLS.ReadTimeout = 30 * time.Second
-			sTLS.WriteTimeout = 30 * time.Second
-			sTLS.MaxMessageBytes = 25 * 1024 * 1024
-			sTLS.AllowInsecureAuth = true // Safe because the entire socket is already TLS
+		go func() {
+			log.Printf("[SMTP] Inbound SMTPS server listening on %s (Port %d Implicit SSL/TLS)", s465.Addr, cfg.SMTPTLSPort)
+			if err := s465.ListenAndServeTLS(); err != nil && !errors.Is(err, net.ErrClosed) {
+				log.Printf("[SMTP] Implicit TLS server (Port %d) error: %v", cfg.SMTPTLSPort, err)
+			}
+		}()
+	}
 
-			go func() {
-				log.Printf("[SMTP] Inbound Implicit TLS SMTP server listening on %s:%d (Port 465 SSL/TLS)", cfg.Host, cfg.SMTPTLSPort)
-				if err := sTLS.Serve(tlsListener); err != nil && !errors.Is(err, net.ErrClosed) {
-					log.Printf("[SMTP] Implicit TLS server stopped: %v", err)
-				}
-			}()
-		}
+	// 3. Inbound SMTP on Port 2525 (Alternative Port if configured and distinct from 587)
+	if cfg.SMTPAltPort > 0 && cfg.SMTPAltPort != cfg.SMTPPort && cfg.SMTPAltPort != cfg.SMTPTLSPort {
+		s2525 := smtp.NewServer(backend)
+		s2525.Addr = fmt.Sprintf("%s:%d", cfg.Host, cfg.SMTPAltPort)
+		s2525.Domain = cfg.SMTPDomain
+		s2525.ReadTimeout = 30 * time.Second
+		s2525.WriteTimeout = 30 * time.Second
+		s2525.MaxMessageBytes = 25 * 1024 * 1024
+		s2525.AllowInsecureAuth = cfg.SMTPAllowInsecureAuth
+		s2525.TLSConfig = tlsConfig
+
+		go func() {
+			log.Printf("[SMTP] Inbound Alternative SMTP server listening on %s (Port %d STARTTLS / Plain)", s2525.Addr, cfg.SMTPAltPort)
+			if err := s2525.ListenAndServe(); err != nil && !errors.Is(err, net.ErrClosed) {
+				log.Printf("[SMTP] Alternative server (Port %d) error: %v", cfg.SMTPAltPort, err)
+			}
+		}()
 	}
 
 	return nil
